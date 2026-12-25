@@ -66,8 +66,9 @@ def converti(sorgente: Path, destinazione: Path, normalizza: bool):
 
 
 def leggi_wav(percorso: Path) -> np.ndarray:
-    """WAV convertito -> float32 in [-1, 1] (16 kHz mono, ~4 MB al minuto in memoria)."""
+    """WAV convertito -> campioni PCM 16 bit (16 kHz mono) mappati dal disco: in RAM entra solo ciò che si usa."""
     import wave
-    with wave.open(str(percorso), "rb") as wf:
-        pcm = np.frombuffer(wf.readframes(wf.getnframes()), dtype=np.int16)
-    return pcm.astype(np.float32) / 32768.0
+    with open(percorso, "rb") as f:
+        wave.open(f)              # legge l'intestazione e si ferma dove iniziano i campioni
+        inizio = f.tell()
+    return np.memmap(percorso, dtype=np.int16, mode="r", offset=inizio)

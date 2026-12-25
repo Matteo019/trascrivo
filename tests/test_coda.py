@@ -1,8 +1,11 @@
 """Coda con priorità, annullamento, riavvio con job a metà, cancellazione dell'audio."""
 
 import logging
+import wave
 
-from trascrivo import repo
+import pytest
+
+from trascrivo import audio, repo
 from trascrivo.worker import file_job
 
 
@@ -55,6 +58,27 @@ def test_worker_completa_e_cancella_audio(utenti, worker, cfg):
     testo = utenti["anna"].get(f"/api/job/{job}/testo")
     assert testo.status_code == 200 and "frase segreta numero 5" in testo.text
     assert "attachment" in testo.headers["content-disposition"]
+
+
+@pytest.mark.parametrize("rotto", [False, True])
+def test_wav_vero_cancellato_dopo_la_lettura(utenti, worker, cfg, monkeypatch, rotto):
+    """Il WAV è mappato in memoria mentre si trascrive: a job concluso (bene o male) deve comunque sparire."""
+    def converti(_sorgente, destinazione, _normalizza):
+        with wave.open(str(destinazione), "wb") as f:
+            f.setparams((1, 2, audio.FREQUENZA, 0, "NONE", ""))
+            f.writeframes(bytes(2 * 30 * audio.FREQUENZA))         # 30 s
+    monkeypatch.setattr(worker, "_converti", converti)
+    monkeypatch.setattr(worker, "_leggi", audio.leggi_wav)
+    if rotto:
+        def segmenti(dati, *_):
+            yield 0.0, 9.0, f"letto {len(dati)}"
+            raise RuntimeError
+        monkeypatch.setattr(worker.motore, "segmenti", segmenti)
+    job = utenti["anna"].carica().json()["id"]
+    assert worker.esegui_uno()
+    dati = utenti["anna"].get(f"/api/job/{job}").json()
+    assert dati["stato"] == ("errore" if rotto else "completato") and dati["durata_s"] == 30
+    assert not file_job(cfg, job)["wav"].exists()
 
 
 def test_riavvio_con_job_in_elaborazione_riprende_dal_checkpoint(utenti, worker, pool, cfg):

@@ -106,6 +106,7 @@ class Worker:
         finally:
             # concluso in qualsiasi modo: l'audio non resta sul disco. Se il processo muore qui
             # dentro (riavvio), il finally non gira e il job riprende dal checkpoint.
+            dati = None                      # chiude il WAV mappato: su Windows un file aperto non si cancella
             elimina_audio(self.cfg, jid)
             if repo.stato_job(self.pool, jid) != "in_elaborazione":
                 repo.scarta_segmenti(self.pool, jid)        # concluso: i segmenti di lavoro non servono più

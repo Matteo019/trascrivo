@@ -34,7 +34,8 @@ Browser ─HTTPS─> Cloudflare Tunnel ─> web (FastAPI) ──> PostgreSQL <�
 - **web**: pagine e API, login con sessioni, upload in streaming con limiti, pannello admin.
 - **worker**: un job alla volta (prima quelli dell'admin, poi in ordine di arrivo). Converte l'audio con
   ffmpeg, lo trascrive con il VAD attivo e salva un checkpoint ogni pochi secondi: dopo un riavvio
-  riprende da dove era. Ogni ora cancella i dati scaduti e gli eventuali file audio rimasti.
+  riprende da dove era. Lavora a blocchi di 10 minuti tagliati nelle pause, quindi la RAM non cresce con la
+  durata del file. Ogni ora cancella i dati scaduti e gli eventuali file audio rimasti.
 - **db**: PostgreSQL 17 con utenti, sessioni, inviti, progetti e glossari, job e testi.
 - Nessuna porta è aperta sull'host: si arriva al servizio solo dal tunnel di Cloudflare.
 
@@ -82,7 +83,7 @@ Tutte le impostazioni sono in [.env.example](.env.example). Le principali:
 | `LIMITE_MB` / `LIMITE_MINUTI` / `LIMITE_JOB_GIORNO` | 100 / 180 / 20 | limiti predefiniti per utente; l'admin può cambiarli per persona |
 | `CONSERVAZIONE_GIORNI` | 7 | dopo quanti giorni si cancella il testo |
 | `COOKIE_SICURO` | 1 | **1 in produzione** (HTTPS); 0 solo per provare in locale su `http://` |
-| `WORKER_RAM` / `WORKER_CPU` | 4g / 3 | limiti del worker, per lasciare risorse agli altri servizi |
+| `WORKER_RAM` / `WORKER_CPU` | 4g / 3 | limiti del worker, per lasciare risorse agli altri servizi; con `small` bastano 2g |
 
 Dopo una modifica: `docker compose up -d`.
 
@@ -93,7 +94,8 @@ docker compose run --rm -v "$PWD/prova.mp3:/tmp/prova.mp3:ro" worker \
     python strumenti/benchmark_whisper.py /tmp/prova.mp3 --modelli small medium --beam 1 5
 ```
 
-Stampa tempo, RTF (tempo di calcolo diviso durata dell'audio) e RAM di picco per ogni combinazione.
+Stampa tempo, RTF (tempo di calcolo diviso durata dell'audio) e RAM di picco per ogni combinazione. Per la RAM
+che userà davvero il worker aggiungi `--secondi 600`: è la durata di un blocco.
 
 ## Uso
 

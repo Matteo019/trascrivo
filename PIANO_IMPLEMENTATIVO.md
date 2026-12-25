@@ -80,7 +80,7 @@ Browser ──HTTPS──> Cloudflare Tunnel ──> [web]  FastAPI (uvicorn, 1 
 
 1. **Modello caricato una volta** nel worker e riusato tra i job (niente 10–20 s di caricamento a file).
 2. **ffmpeg → WAV 16 kHz mono** direttamente (oggi: 48 kHz stereo e poi giù di nuovo).
-3. **File intero con VAD di faster-whisper** invece di una chiamata per blocco: più veloce, contesto continuo, meno errori ai bordi; con checkpoint (D2).
+3. **Blocchi di 10 minuti con VAD di faster-whisper**, tagliati nel punto più silenzioso degli ultimi 30 s per non avere errori ai bordi; con checkpoint (D2). All'inizio passava il file intero, ma la RAM cresceva di ~60 MB al minuto: 3 ore ne chiedevano più di 10 GB.
 4. **Parametri da `.env`**: `WHISPER_MODELLO`, `WHISPER_THREADS` (default: core fisici), `WHISPER_BEAM` (1 veloce / 5 qualità), `WHISPER_BATCHED` (pipeline batched, solo se il benchmark dice che conviene).
 5. **Priorità bassa** (`nice`) e limiti `cpus`/`mem_limit` nel compose: Jellyfin e MySite restano reattivi.
 6. **Benchmark esteso** (`strumenti/benchmark_whisper.py`): `small`, `medium`, `large-v3-turbo` × beam 1/5 × batched sì/no → RTF, RAM di picco, testo per confronto a occhio. Si lancia nel container sul server.

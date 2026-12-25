@@ -1,7 +1,8 @@
 """
 Trascrizione di un file audio con checkpoint.
 
-Il file intero passa a faster-whisper con il VAD attivo (salta i silenzi). I segmenti vengono scritti
+L'audio passa a faster-whisper con il VAD attivo (salta i silenzi), a blocchi di 10 minuti tagliati nelle
+pause: così la RAM non cresce con la durata del file. I segmenti vengono scritti
 man mano nel database insieme al punto raggiunto, così un job interrotto (riavvio, crash, errore)
 riparte da lì e non dall'inizio. Questo sostituisce la cartella
 da_ritrascrivere/ dell'app desktop: stesso scopo, non perdere il lavoro già fatto.
@@ -30,6 +31,10 @@ GLOSSARIO_MAX_CARATTERI = 500     # Whisper usa al massimo ~224 token di prompt
 PAUSA_PARAGRAFO_S = 2.0
 PARAGRAFO_MAX_S = 60.0
 CHECKPOINT_OGNI_S = 3.0          # abbastanza spesso per riprendere, senza martellare il database
+# faster-whisper analizza in una volta tutto l'audio che riceve: ~60 MB di RAM per ogni minuto
+BLOCCO_S = 600
+CERCA_PAUSA_S = 30                # il taglio cade nel punto più silenzioso degli ultimi secondi del blocco
+LINGUA_SICURA_S = 30              # parlato che basta per fidarsi della lingua riconosciuta (una finestra di Whisper)
 
 
 def inventato(testo: str) -> bool:
@@ -51,9 +56,18 @@ def termini_glossario(glossario: str) -> str:
     return ", ".join(termini)[:GLOSSARIO_MAX_CARATTERI]
 
 
+def fine_blocco(audio: np.ndarray, inizio: int) -> int:
+    """Campione in cui finisce il blocco che parte da `inizio`: in una pausa, per non tagliare le parole."""
+    fine, cerca, finestra = inizio + BLOCCO_S * FREQUENZA, CERCA_PAUSA_S * FREQUENZA, FREQUENZA // 5
+    if len(audio) <= fine + cerca:    # l'ultimo blocco può essere un po' più lungo: mai un avanzo di pochi secondi
+        return len(audio)
+    volume = np.square(audio[fine - cerca:fine], dtype=np.float32).reshape(-1, finestra).mean(axis=1)
+    return fine - cerca + int(volume.argmin()) * finestra + finestra // 2
+
+
 class Motore(Protocol):
     def segmenti(self, audio: np.ndarray, lingua: str | None, glossario: str) -> Iterator[tuple[float, float, str]]:
-        """Segmenti (inizio_s, fine_s, testo) relativi all'audio passato, generati man mano."""
+        """Segmenti (inizio_s, fine_s, testo) relativi all'audio passato (PCM 16 bit), generati man mano."""
 
 
 class WhisperLocale:
@@ -79,15 +93,24 @@ class WhisperLocale:
 
     def segmenti(self, audio, lingua, glossario):
         termini = termini_glossario(glossario)
-        segmenti, _ = self.carica().transcribe(
-            audio, language=lingua, beam_size=self.beam, temperature=0.0,
-            vad_filter=True, vad_parameters={"min_silence_duration_ms": 500},
-            # niente testo precedente come contesto: evita i cicli di frasi ripetute;
-            # il glossario va negli hotwords, che a differenza di initial_prompt valgono per ogni finestra
-            condition_on_previous_text=False,
-            hotwords=f"Termini: {termini}." if termini else None)
-        for s in segmenti:            # generatore pigro: il lavoro avviene qui, segmento per segmento
-            yield s.start, s.end, s.text.strip()
+        inizio = 0
+        while inizio < len(audio):
+            fine, da = fine_blocco(audio, inizio), inizio / FREQUENZA
+            blocco = np.array(audio[inizio:fine], dtype=np.float32) / 32768.0      # in [-1, 1], come vuole Whisper
+            segmenti, info = self.carica().transcribe(
+                blocco, language=lingua, beam_size=self.beam, temperature=0.0,
+                vad_filter=True, vad_parameters={"min_silence_duration_ms": 500},
+                # niente testo precedente come contesto: evita i cicli di frasi ripetute;
+                # il glossario va negli hotwords, che a differenza di initial_prompt valgono per ogni finestra
+                condition_on_previous_text=False,
+                hotwords=f"Termini: {termini}." if termini else None)
+            for s in segmenti:        # generatore pigro: il lavoro avviene qui, segmento per segmento
+                yield da + s.start, da + s.end, s.text.strip()
+            # con «auto» la lingua è una sola per tutto il file: scegliendola a ogni blocco, Whisper a volte
+            # prende per inglese un pezzo in italiano e lo traduce
+            if lingua is None and info.duration_after_vad >= LINGUA_SICURA_S:
+                lingua = info.language
+            inizio = fine
 
 
 class Annullato(Exception):
