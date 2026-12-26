@@ -40,7 +40,7 @@ def main(argv: list[str]) -> int:
         from . import drive
         try:
             print(drive.libreria(cfg))
-        except (drive.ErroreDrive, OSError, ValueError, KeyError) as exc:
+        except (drive.ErroreDrive, KeyError, TypeError) as exc:
             print(f"Il drive non accetta la chiave: {exc}", file=sys.stderr)
             return 1
         return 0

@@ -52,6 +52,7 @@ class Worker:
         self.fermati = threading.Event()
         self._ultima_pulizia = 0.0
         self._drive_da = 0.0
+        self.drive = drive.Drive(pool, cfg)
 
     def avvio(self):
         self.cfg.crea_cartelle()
@@ -118,10 +119,10 @@ class Worker:
             avvisi.manda(self.pool, jid)
         return True
 
-    def copia_sul_drive(self) -> bool:
+    def porta_sul_drive(self) -> bool:
         if time.monotonic() < self._drive_da:
             return False
-        esito = drive.aggiorna(self.pool, self.cfg)
+        esito = self.drive.porta_uno()
         if esito is False:
             self._drive_da = time.monotonic() + DRIVE_RIPROVA_S
         return bool(esito)
@@ -134,8 +135,8 @@ class Worker:
             while not self.fermati.is_set():
                 if time.monotonic() - self._ultima_pulizia >= PULIZIA_OGNI_S:
                     self.pulisci()
-                copiato = self.copia_sul_drive()
-                if self.esegui_uno() or copiato:
+                portato = self.porta_sul_drive()
+                if self.esegui_uno() or portato:
                     continue
                 for _ in ascolto.notifies(timeout=5, stop_after=1):
                     pass

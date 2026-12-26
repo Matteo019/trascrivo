@@ -18,7 +18,7 @@ from psycopg.errors import UniqueViolation
 from psycopg_pool import ConnectionPool
 from starlette.requests import ClientDisconnect
 
-from . import audio, avvisi, formati, orari, pipeline, repo, sicurezza
+from . import audio, avvisi, drive, formati, orari, pipeline, repo, sicurezza
 from .config import LINGUE, Config
 from .worker import elimina_audio, file_job
 
@@ -39,6 +39,8 @@ CORREZIONE_MAX = 4 * 2**20     # byte di un testo corretto nella pagina, scritto
 SELEZIONE_MAX = 1000           # testi in una sola operazione sulla raccolta
 TOLLERANZA_S = 30              # una registrazione si ferma da sola al limite, ma può finire qualche istante dopo
 # niente script, stili o risorse esterne né inline: tutto dal servizio stesso
+CORRETTO_ALTROVE = ("Questo testo è stato corretto anche da un'altra parte. Copia le tue correzioni, "
+                    "poi ricarica la pagina.")
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; "
        "media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
 
@@ -83,6 +85,7 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
     app = FastAPI(title="trascrivo", docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(LimiteCorpo)
     nome_cookie = "__Host-sessione" if cfg.cookie_sicuro else "sessione"
+    disco = drive.Drive(pool, cfg)         # i testi di un utente solo: gli altri li hanno nel database
 
     # --- autenticazione -----------------------------------------------------
 
@@ -218,7 +221,7 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
         return {"email": utente["email"], "nome": utente["nome"], "ruolo": utente["ruolo"],
                 "csrf": utente["csrf"], "limiti": limiti(utente), "lingue": LINGUE,
                 "lingua_predefinita": cfg.lingua, "conservazione_giorni": cfg.giorni_conservazione,
-                "drive": bool(cfg.drive_chiave) and utente["email"] == cfg.drive_utente,
+                "drive": disco.di(utente),
                 "chiave_avvisi": avvisi.chiave_pubblica(pool)}
 
     # --- avvisi a fine lavoro ------------------------------------------------
@@ -265,16 +268,29 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
 
     @app.put("/api/progetti/{progetto_id}")
     def aggiorna_progetto(progetto_id: int, dati: dict = Body(...), utente: dict = Depends(utente_corrente)):
+        prima = next((p for p in repo.progetti_di(pool, utente) if p["id"] == progetto_id), None)
+        if prima is None:
+            raise HTTPException(404, NON_TROVATO)
         try:
             riga = repo.aggiorna_progetto(pool, utente, progetto_id, *dati_progetto(dati))
         except UniqueViolation:
             raise HTTPException(409, DOPPIONE) from None
         if riga is None:
             raise HTTPException(404, NON_TROVATO)
+        if disco.di(utente):
+            try:
+                disco.rinomina_cartella(utente, prima["nome"], riga["nome"])
+            except drive.ErroreDrive:          # la cartella ha ancora il nome di prima: anche il progetto
+                repo.aggiorna_progetto(pool, utente, progetto_id, prima["nome"], prima["glossario"])
+                raise
         return riga
 
     @app.delete("/api/progetti/{progetto_id}")
     def elimina_progetto(progetto_id: int, utente: dict = Depends(utente_corrente)):
+        if disco.di(utente):
+            for p in repo.progetti_di(pool, utente):
+                if p["id"] == progetto_id:
+                    disco.svuota_cartella(utente, p["nome"])
         if not repo.elimina_progetto(pool, utente, progetto_id):
             raise HTTPException(404, NON_TROVATO)
         return {"ok": True}
@@ -335,10 +351,11 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
 
     @app.get("/api/job/{job_id}")
     def dettaglio(job_id: str, utente: dict = Depends(utente_corrente)):
+        sul_drive = next((t for t in disco.testi(utente) if str(t["id"]) == job_id), {}) if disco.di(utente) else {}
         job = repo.job_visibile(pool, utente, job_id)
         if job is None:
             raise HTTPException(404, NON_TROVATO)
-        return job
+        return {**job, **sul_drive}
 
     @app.post("/api/job/{job_id}/annulla")
     def annulla(job_id: str, utente: dict = Depends(utente_corrente)):
@@ -352,6 +369,8 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
 
     @app.delete("/api/job/{job_id}")
     def elimina(job_id: str, utente: dict = Depends(utente_corrente)):
+        if disco.di(utente) and disco.elimina(utente, [job_id]):
+            return {"ok": True}
         job = repo.elimina_job(pool, utente, job_id)
         if job is None:
             raise HTTPException(404, NON_TROVATO)
@@ -361,9 +380,18 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
 
     @app.put("/api/job/{job_id}/titolo")
     def rinomina(job_id: str, dati: dict = Body(...), utente: dict = Depends(utente_corrente)):
-        job = repo.rinomina_job(pool, utente, job_id, formati.titolo_pulito(str(dati.get("titolo", ""))))
+        titolo = formati.titolo_pulito(str(dati.get("titolo", "")))
+        job = (disco.rinomina(utente, job_id, titolo) if disco.di(utente) else None
+               ) or repo.rinomina_job(pool, utente, job_id, titolo)
         if job is None:
             raise HTTPException(404, NON_TROVATO)
+        return job
+
+    def testo_di(utente: dict, job_id: str) -> dict | None:
+        """Un testo finito, da dove sta. Quelli appena trascritti sono nel database finché il worker non li porta."""
+        job = repo.job_con_testo(pool, utente, job_id)
+        if job is None and disco.di(utente):
+            job = next(iter(disco.con_testo(utente, [job_id])), None)
         return job
 
     @app.get("/api/job/{job_id}/righe")
@@ -373,7 +401,7 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
         Mentre il worker lavora sono le righe salvate finora: la pagina chiede solo quelle che non ha ancora
         (`da` = quante ne ha già).
         """
-        job = repo.job_con_testo(pool, utente, job_id)
+        job = testo_di(utente, job_id)
         if job is not None:
             return {"stato": "completato", **contenuto(job)}
         job = repo.job_in_diretta(pool, utente, job_id)
@@ -385,7 +413,7 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
     def contenuto(job: dict) -> dict:
         segmenti = formati.segmenti_di(job)
         return {"versione": formati.versione(job["testo"], segmenti),
-                "righe": formati.righe(segmenti)}
+                "righe": formati.righe(segmenti, job["segmenti"] is not None or not formati.senza_tempi(job["testo"]))}
 
     async def correzione(request: Request, _utente: dict = Depends(utente_corrente)) -> dict:
         """Il JSON di una correzione. Dichiarato come Body(...) verrebbe letto prima di controllare l'accesso."""
@@ -404,31 +432,34 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
         le righe vuote spariscono. La pagina rimanda la versione da cui è partita: se nel
         frattempo il testo è cambiato, per esempio da un altro dispositivo, non si sovrascrive niente.
         """
-        job = repo.job_con_testo(pool, utente, job_id)
+        job = testo_di(utente, job_id)
         if job is None:
             raise HTTPException(404, NON_TROVATO)
         segmenti = formati.segmenti_di(job)
         if dati.get("versione") != formati.versione(job["testo"], segmenti):
-            raise HTTPException(409, "Questo testo è stato corretto anche da un'altra parte. Copia le tue correzioni, "
-                                     "poi ricarica la pagina.")
+            raise HTTPException(409, CORRETTO_ALTROVE)
         nuove = dati.get("righe")
         if not isinstance(nuove, list) or len(nuove) != len(segmenti) or not all(isinstance(r, str) for r in nuove):
             raise HTTPException(400, "Testo non valido.")
         pulite = map(formati.riga_pulita, nuove)
         segmenti = [(a, b, t) for (a, b, _), t in zip(segmenti, pulite, strict=True) if t]
-        testo = pipeline.formatta(segmenti)
-        if not testo.strip():
+        sul_file = "drive_id" in job
+        testo = formati.riscritto(job["testo"], segmenti) if sul_file else pipeline.formatta(segmenti)
+        if not segmenti:
             raise HTTPException(400, "Il testo sarebbe vuoto: per cancellarlo usa Elimina.")
         if len(testo.encode()) > formati.TESTO_MAX:
             raise HTTPException(413, "Il testo è troppo lungo.")
-        if not repo.salva_testo(pool, utente, job["id"], testo, segmenti):
+        if sul_file:
+            if not disco.salva(utente, job, testo):
+                raise HTTPException(409, CORRETTO_ALTROVE)
+        elif not repo.salva_testo(pool, utente, job["id"], testo, segmenti):
             raise HTTPException(404, NON_TROVATO)
         log.info("job %s: testo corretto", job["id"])
-        return contenuto({**job, "testo": testo, "segmenti": segmenti})
+        return contenuto({**job, "testo": testo, "segmenti": None if sul_file else segmenti})
 
     @app.get("/api/job/{job_id}/testo")
     def scarica(job_id: str, formato: str = "txt", tempi: bool = True, utente: dict = Depends(utente_corrente)):
-        job = repo.job_con_testo(pool, utente, job_id)
+        job = testo_di(utente, job_id)
         if job is None:
             raise HTTPException(404, NON_TROVATO)
         if formato not in formati.TIPI:
@@ -454,7 +485,10 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
 
     @app.get("/api/testi")
     def raccolta(utente: dict = Depends(utente_corrente)):
-        return repo.testi_di(pool, utente)
+        nel_database = repo.testi_di(pool, utente)       # prima questi: uno può passare al drive proprio adesso
+        sul_drive = disco.testi(utente) if disco.di(utente) else []
+        gia = {t["id"] for t in sul_drive}
+        return sul_drive + [t for t in nel_database if t["id"] not in gia]
 
     @app.post("/api/testi/cerca")
     def cerca(dati: dict = Body(...), utente: dict = Depends(utente_corrente)):
@@ -462,14 +496,16 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
         parole = formati.riga_pulita(str(dati.get("parole", ""))[:200])
         if len(parole) < 2:
             raise HTTPException(400, "Scrivi almeno due lettere.")
-        return repo.cerca_testi(pool, utente, parole)
+        return (disco.cerca(utente, parole) if disco.di(utente) else []) + repo.cerca_testi(pool, utente, parole)
 
     @app.post("/api/testi/sposta")
     def sposta(dati: dict = Body(...), utente: dict = Depends(utente_corrente)):
         progetto = dati.get("progetto")
         if progetto is not None and type(progetto) is not int:
             raise HTTPException(400, "Progetto non valido.")
-        return almeno_uno(repo.sposta_testi(pool, utente, scelti(dati), progetto))
+        ids = scelti(dati)
+        spostati = disco.sposta(utente, ids, progetto) if disco.di(utente) else []
+        return almeno_uno(spostati + repo.sposta_testi(pool, utente, ids, progetto))
 
     @app.post("/api/testi/conserva")
     def conserva(dati: dict = Body(...), utente: dict = Depends(utente_corrente)):
@@ -481,19 +517,24 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
 
     @app.post("/api/testi/elimina")
     def elimina_testi(dati: dict = Body(...), utente: dict = Depends(utente_corrente)):
-        righe = almeno_uno(repo.elimina_testi(pool, utente, scelti(dati)))
+        ids = scelti(dati)
+        eliminati = disco.elimina(utente, ids) if disco.di(utente) else []
+        righe = almeno_uno(eliminati + repo.elimina_testi(pool, utente, ids))
         log.info("testi eliminati: %s", len(righe))
         return righe
 
     @app.post("/api/testi/scarica")
     def scarica_testi(dati: dict = Body(...), utente: dict = Depends(utente_corrente)):
         """Uno .zip di .txt. I testi si leggono uno alla volta mentre il file parte."""
-        righe = almeno_uno(repo.titoli_di(pool, utente, scelti(dati)))
+        ids = scelti(dati)
+        dal_drive = disco.con_testo(utente, ids) if disco.di(utente) else []
+        righe = almeno_uno(dal_drive + repo.titoli_di(pool, utente, ids))
         nomi, tempi = formati.nomi_diversi([r["titolo"] for r in righe]), bool(dati.get("tempi", True))
 
         def letti():
             for riga, nome in zip(righe, nomi, strict=True):
-                if job := repo.job_con_testo(pool, utente, riga["id"]):        # può essere appena stato eliminato
+                job = riga if "testo" in riga else repo.job_con_testo(pool, utente, riga["id"])
+                if job:                                                        # può essere appena stato eliminato
                     yield nome, riga["creato_il"], formati.esporta(job, "txt", tempi)
 
         return StreamingResponse(formati.zip_di(letti()), media_type="application/zip", headers={
@@ -608,6 +649,11 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
     @app.exception_handler(HTTPException)
     async def errore_http(_request: Request, exc: HTTPException):
         return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
+
+    @app.exception_handler(drive.ErroreDrive)
+    async def drive_assente(_request: Request, exc: drive.ErroreDrive):
+        log.warning("drive: %s", exc)
+        return JSONResponse({"detail": "Il Drive non risponde: riprova tra poco."}, status_code=503)
 
     @app.exception_handler(DataError)
     @app.exception_handler(UnicodeEncodeError)

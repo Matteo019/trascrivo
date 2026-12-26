@@ -76,7 +76,7 @@ function scriviTestata() {
 
   if (document.activeElement !== $("titolo")) $("titolo").textContent = job.titolo;
   $("dettagli").textContent = [data(job.creato_il), minuti(job.durata_s), LINGUE[job.lingua],
-    fatto && (job.testo_scade_il ? giorniRimasti(job.testo_scade_il).testo : "conservato"), fatto && parole(testoIntero().match(/\S+/g)?.length ?? 0)].filter(Boolean).join(" · ");
+    fatto && (job.testo_scade_il ? giorniRimasti(job.testo_scade_il).testo : job.sul_drive ? "sul Drive" : "conservato"), fatto && parole(testoIntero().match(/\S+/g)?.length ?? 0)].filter(Boolean).join(" · ");
   $("nota-testo").textContent = job.stato === "in_coda" ? "In coda. Il testo compare qui mentre viene scritto."
     : inCorso ? `In ascolto: ${percento(job)}% di ${minuti(job.durata_s)}. Il testo compare qui man mano.`
     : job.stato === "errore" ? job.errore : job.stato === "annullato" ? "Trascrizione annullata."
@@ -88,10 +88,11 @@ function scriviTestata() {
 function scriviCustodia() {
   riempi($("progetto-testo"), job.progetto_id ?? "");
   const giorni = sessione.io.conservazione_giorni, rimasti = job.testo_scade_il && giorniRimasti(job.testo_scade_il);
-  $("scadenza").textContent = !rimasti ? "Conservato: resta finché non lo elimini tu."
+  $("scadenza").textContent = job.sul_drive ? "È un file del tuo Drive: resta lì finché non lo elimini." : !rimasti ? "Conservato: resta finché non lo elimini tu."
     : `Si cancella da solo ${giorno(job.testo_scade_il)}, tra ${rimasti.giorni > 1 ? `${rimasti.giorni} giorni` : "meno di un giorno"}.`;
   $("conserva").replaceChildren(icona(rimasti ? "chiuso" : "aperto"), rimasti ? "Conserva" : `Fai scadere tra ${giorni} giorni`);
-  $("prolunga").hidden = !rimasti || rimasti.giorni >= giorni;
+  $("conserva").hidden = sessione.io.drive;
+  $("prolunga").hidden = sessione.io.drive || !rimasti || rimasti.giorni >= giorni;
   $("prolunga").textContent = `Tieni altri ${giorni} giorni`;
 }
 
@@ -155,13 +156,13 @@ function aggiungiRighe(da) {
   righe.slice(da).forEach((r, n) => {
     const i = da + n;
     if (correggendo || r.capoverso || !$("testo").lastElementChild) {
-      $("testo").append(el("p", {}, el("time", {}, orario(r.inizio)), el("span", { class: "corpo" })));
+      $("testo").append(el("p", {}, el("time", {}, r.inizio === null ? "" : orario(r.inizio)), el("span", { class: "corpo" })));
     }
     const corpo = $("testo").lastElementChild.lastElementChild;
     if (!correggendo) corpo.append(el("span", { "data-riga": i, class: da ? "fresca" : null }, `${r.testo} `));
     else {
       corpo.replaceWith(el("span", { class: "corpo", "data-riga": i, contenteditable: SOLO_TESTO, role: "textbox",
-        "aria-multiline": "true", "aria-label": `Testo a ${orario(r.inizio)}` }, r.testo));
+        "aria-multiline": "true", "aria-label": r.inizio === null ? `Riga ${i + 1}` : `Testo a ${orario(r.inizio)}` }, r.testo));
     }
   });
 }

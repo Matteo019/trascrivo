@@ -125,9 +125,10 @@ che userà davvero il worker aggiungi `--secondi 600`: è la durata di un blocco
 - **Avvisi**: se li attivi dal menu arriva una notifica a fine lavoro, anche con la pagina chiusa. Passa dal
   servizio di notifiche del browser (Google, Mozilla, Apple o Microsoft) come segnale vuoto: niente titoli né
   testi. Uscendo dall'account si spegne. Sul telefono la pagina si può installare come un'app.
-- **Copia sul drive** (facoltativa, `DRIVE_*`): i testi finiti di un solo utente si copiano in una libreria Seafile,
-  come `.txt` nella cartella del progetto, e si aggiornano quando si correggono o cambiano titolo. Le copie restano
-  anche quando il testo scade o viene eliminato da qui.
+- **Testi sul drive** (facoltativo, `DRIVE_*`): i testi di un solo utente stanno in una libreria Seafile e non nel
+  database. Ogni testo è un `.txt`, la cartella è il progetto, il nome del file è il titolo: la raccolta apre quei file,
+  e una modifica fatta da una parte si vede dall'altra. Lì non scadono; eliminandoli vanno nel cestino della libreria.
+  Una trascrizione passa dal database solo finché il drive non l'ha ricevuta.
 - **Schermate**: ogni sezione sta intera nello schermo; elenchi e testi si sfogliano a pagine con i tasti, o con
   le frecce della tastiera.
 - **Admin** (sezione *Admin*): per ogni utente vede file, ore di audio, spazio e ultimo uso; crea link di invito

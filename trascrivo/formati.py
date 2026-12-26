@@ -40,6 +40,38 @@ def titolo_pulito(titolo: str) -> str:
     return riga_pulita(titolo[:1000])[:TITOLO_MAX].strip()
 
 
+_CON_ORA = re.compile(r"\[(\d{1,4}):(\d\d):(\d\d)\] (.+)")
+
+
+def senza_tempi(testo: str) -> bool:
+    """Un .txt scritto a mano, senza nemmeno un'ora: ogni riga è un paragrafo."""
+    return not any(map(_CON_ORA.fullmatch, testo.split("\n")))
+
+
+def riscritto(testo: str, segmenti: list[Segmento]) -> str:
+    """Il testo di un file corretto riga per riga, nella stessa forma: con le ore se le aveva."""
+    if senza_tempi(testo):
+        return "\n\n".join(t for _, _, t in segmenti) + "\n"
+    return "".join(f"[{ora(a)}] {t}\n\n" for a, _, t in segmenti)
+
+
+def unito(testo: str) -> str:
+    """Tutto di fila, senza tempi né a capo: come la colonna testo_unito (migrazione 004)."""
+    return re.sub(r"\s*\[\d+:\d\d:\d\d\]\s*|\s+", " ", testo)
+
+
+_ACCENTI = str.maketrans("àáâäèéêëìíîïòóôöùúûü", "aaaaeeeeiiiioooouuuu")
+
+
+def semplice(testo: str) -> str:
+    """Minuscole senza accenti, lettera per lettera: le posizioni restano quelle del testo vero."""
+    return "".join(b if len(b := c.lower()) == 1 else c for c in testo).translate(_ACCENTI)
+
+
+def conta_parole(testo: str) -> int:
+    return len(unito(testo).split())
+
+
 def segmenti_di(job: dict) -> list[Segmento]:
     """
     I segmenti salvati con il testo. I job conclusi prima della migrazione 004 non li hanno: si ricavano dai
@@ -47,9 +79,12 @@ def segmenti_di(job: dict) -> list[Segmento]:
     """
     if job["segmenti"] is not None:
         return [tuple(s) for s in job["segmenti"]]
+    if senza_tempi(job["testo"]):
+        return [(i * 10.0, i * 10.0 + 1, riga.strip()) for i, riga in
+                enumerate(filter(str.strip, job["testo"].split("\n")))]
     trovati = []
     for riga in filter(str.strip, job["testo"].split("\n")):
-        if m := re.fullmatch(r"\[(\d+):(\d\d):(\d\d)\] (.+)", riga):
+        if m := _CON_ORA.fullmatch(riga):
             trovati.append([int(m[1]) * 3600 + int(m[2]) * 60 + int(m[3]), m[4]])
         elif trovati:                                    # una riga senza ora non si perde: sta con quella prima
             trovati[-1][1] += f" {riga.strip()}"
@@ -61,9 +96,9 @@ def segmenti_di(job: dict) -> list[Segmento]:
     return [(float(a), float(b), t) for (a, t), b in zip(trovati, fini, strict=True)]
 
 
-def righe(segmenti: list[Segmento]) -> list[dict]:
+def righe(segmenti: list[Segmento], tempi: bool = True) -> list[dict]:
     """Per la pagina di lettura: una riga per segmento, con il segno dei capoversi."""
-    return [{"inizio": a, "testo": t, "capoverso": i == 0}
+    return [{"inizio": a if tempi else None, "testo": t, "capoverso": i == 0}
             for p in paragrafi(segmenti) for i, (a, _, t) in enumerate(p)]
 
 

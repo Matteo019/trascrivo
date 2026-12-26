@@ -80,7 +80,7 @@ class Config:
     ip_da_cloudflare: bool = False
     giorni_invito: int = 7
     accessi_chiusi: tuple[int, int] | None = None     # (dalle, alle), ora italiana: in mezzo non si entra
-    # copia dei testi di un utente su Seafile; senza chiave non si fa
+    # dove stanno i testi di un utente, su Seafile; senza chiave restano nel database come quelli degli altri
     drive_indirizzo: str = ""
     drive_chiave: str = field(default="", repr=False)
     drive_utente: str = ""

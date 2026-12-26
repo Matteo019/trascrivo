@@ -78,7 +78,7 @@ function riga(t) {
   const titolo = el("a", { class: "titolo", href: `#testo=${t.id}`, "data-azione": "apri" }, ...evidenzia(nome));
   const dettagli = el("p", { class: "dettagli" }, progetto && el("b", {}, progetto), progetto && PUNTO, data(t.creato_il),
     el("span", { class: "solo-stretto" }, PUNTO, durata.join("\u00a0"), PUNTO, parole(t.parole), PUNTO, peso(t.dimensione)), PUNTO,
-    t.sul_drive ? `sul Drive${PUNTO}` : null, rimasti ? el("span", { class: rimasti.giorni <= 1 ? "urgente" : null, title: `Scade ${giorno(t.testo_scade_il)}` }, rimasti.testo) : "conservato");
+    rimasti ? el("span", { class: rimasti.giorni <= 1 ? "urgente" : null, title: `Scade ${giorno(t.testo_scade_il)}` }, rimasti.testo) : t.sul_drive ? "sul Drive" : "conservato");
   return el("li", { class: `${colore(t.progetto_id)}${freschi.has(t.id) ? " fresco" : ""}` }, el("div", { class: "testo-riga" },
     el("label", { class: "scelta" }, el("input", { type: "checkbox", "aria-label": `Scegli «${nome}»`, "data-azione": "scegli" })),
     el("div", { class: "corpo" }, titolo, dettagli,
@@ -86,7 +86,7 @@ function riga(t) {
     el("p", { class: "misura" }, parole(t.parole), el("br"), peso(t.dimensione)),
     el("p", { class: "durata" }, durata[0], durata[1] && el("small", {}, durata[1])),
     el("div", { class: "azioni" },
-      el("button", { class: `conserva${rimasti ? "" : " si"}`, type: "button", "data-azione": "conserva", title: rimasti ? "Non farlo scadere" : `Fai scadere tra ${sessione.io.conservazione_giorni} giorni`,
+      sessione.io.drive ? null : el("button", { class: `conserva${rimasti ? "" : " si"}`, type: "button", "data-azione": "conserva", title: rimasti ? "Non farlo scadere" : `Fai scadere tra ${sessione.io.conservazione_giorni} giorni`,
         "aria-label": rimasti ? `Conserva «${nome}»` : `Conservato: fai scadere «${nome}»`, onclick: () => conserva([t], Boolean(rimasti)) },
       icona("chiuso"), el("span", {}, rimasti ? "Conserva" : "Conservato")),
       tondo("scarica", `Scarica «${nome}»`, "scarica", () => apriScarica(t)),
@@ -149,6 +149,7 @@ function disegnaScelta() {
   $("scelti").textContent = n === 1 ? "scelto" : "scelti";
   $("quanti-voce").textContent = n === 1 ? "1 testo scelto" : `${n} testi scelti`;
   $("barra-scelta").hidden = n === 0;
+  $("scelta-conserva").hidden = sessione.io.drive;
   const conservati = n > 0 && sceltiOra().every((t) => !t.testo_scade_il);
   $("scelta-conserva").replaceChildren(icona(conservati ? "aperto" : "chiuso"), conservati ? "Fai scadere" : "Conserva");
 }
@@ -238,7 +239,8 @@ function sposta(lista) {
 export async function elimina(lista) {
   const uno = lista.length === 1;
   if (!await chiedi(uno ? `Eliminare «${titoloDi(lista[0])}»?` : `Eliminare ${testiInTutto(lista.length)}?`,
-    `${uno ? "Il testo si cancella" : "I testi si cancellano"} dal server. Hai ${RIPENSAMENTO / 1000} secondi per ripensarci, poi non si recupera più niente.${sessione.io.drive ? " Le copie sul Drive restano lì." : ""}`, "Elimina")) return false;
+    sessione.io.drive ? `${uno ? "Il file si cancella" : "I file si cancellano"} anche dal Drive. Hai ${RIPENSAMENTO / 1000} secondi per ripensarci, poi si può ancora recuperare dal cestino della libreria, sul Drive.`
+    : `${uno ? "Il testo si cancella" : "I testi si cancellano"} dal server. Hai ${RIPENSAMENTO / 1000} secondi per ripensarci, poi non si recupera più niente.`, "Elimina")) return false;
   svuotaCestino();
   cestino = { ids: lista.map((t) => t.id), timer: setTimeout(svuotaCestino, RIPENSAMENTO) };
   disegna();

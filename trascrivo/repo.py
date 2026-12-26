@@ -125,7 +125,7 @@ def avvisi_di_job(pool: ConnectionPool, job_id: UUID) -> list[dict]:
 def ultimo_finito(pool: ConnectionPool, utente: dict) -> dict | None:
     with pool.connection() as c:
         return c.execute("SELECT id, stato FROM job WHERE proprietario_id = %s AND stato IN ('completato', 'errore') "
-                         "ORDER BY finito_il DESC LIMIT 1", (utente["id"],)).fetchone()
+                         "AND finito_il IS NOT NULL ORDER BY finito_il DESC LIMIT 1", (utente["id"],)).fetchone()
 
 
 # --- progetti ---------------------------
@@ -143,23 +143,15 @@ def crea_progetto(pool: ConnectionPool, utente: dict, nome: str, glossario: str 
                          "RETURNING id, nome, glossario", (utente["id"], nome, glossario)).fetchone()
 
 
-def _cambia_cartella(c, utente: dict, progetto_id: int):
-    """Sul drive i testi stanno nella cartella del progetto: se cambia nome o sparisce, le copie si spostano."""
-    c.execute("UPDATE job SET drive_aggiornare = TRUE WHERE progetto_id = %s AND proprietario_id = %s",
-              (progetto_id, utente["id"]))
-
-
 def aggiorna_progetto(pool: ConnectionPool, utente: dict, progetto_id: int, nome: str, glossario: str) -> dict | None:
-    with pool.connection() as c, c.transaction():
-        _cambia_cartella(c, utente, progetto_id)
+    with pool.connection() as c:
         return c.execute("UPDATE progetti SET nome = %s, glossario = %s WHERE id = %s AND proprietario_id = %s "
                          "RETURNING id, nome, glossario", (nome, glossario, progetto_id, utente["id"])).fetchone()
 
 
 def elimina_progetto(pool: ConnectionPool, utente: dict, progetto_id: int) -> bool:
     """I testi dentro restano, senza progetto (ON DELETE SET NULL)."""
-    with pool.connection() as c, c.transaction():
-        _cambia_cartella(c, utente, progetto_id)
+    with pool.connection() as c:
         return c.execute("DELETE FROM progetti WHERE id = %s AND proprietario_id = %s",
                          (progetto_id, utente["id"])).rowcount == 1
 
@@ -175,7 +167,7 @@ def job_creati_oggi(pool: ConnectionPool, utente: dict) -> int:
     """Trascrizioni nelle ultime 24 ore."""
     with pool.connection() as c:
         return c.execute("SELECT count(*) AS n FROM job WHERE proprietario_id = %s "
-                         "AND creato_il > now() - interval '1 day'", (utente["id"],)).fetchone()["n"]
+                         "AND modello <> '' AND creato_il > now() - interval '1 day'", (utente["id"],)).fetchone()["n"]
 
 
 def crea_job(pool: ConnectionPool, utente: dict, job_id: UUID, progetto_id: int | None, lingua: str, modello: str,
@@ -249,8 +241,8 @@ def job_in_diretta(pool: ConnectionPool, utente: dict, job_id) -> dict | None:
 
 def salva_testo(pool: ConnectionPool, utente: dict, job_id: UUID, testo: str, segmenti: list) -> bool:
     with pool.connection() as c:
-        return c.execute("UPDATE job SET testo = %s, segmenti = %s, drive_aggiornare = TRUE "
-                         "WHERE id = %s AND proprietario_id = %s AND stato = 'completato'",
+        return c.execute("UPDATE job SET testo = %s, segmenti = %s "
+                         "WHERE id = %s AND proprietario_id = %s AND stato = 'completato' AND testo IS NOT NULL",
                          (testo, Jsonb(segmenti), job_id, utente["id"])).rowcount == 1
 
 
@@ -259,8 +251,8 @@ def rinomina_job(pool: ConnectionPool, utente: dict, job_id, titolo: str) -> dic
     if uid is None:
         return None
     with pool.connection() as c:
-        return c.execute("UPDATE job SET titolo = %s, drive_aggiornare = TRUE WHERE id = %s AND proprietario_id = %s "
-                         "RETURNING id, titolo",
+        return c.execute("UPDATE job SET titolo = %s WHERE id = %s AND proprietario_id = %s "
+                         "AND drive_percorso IS NULL RETURNING id, titolo",
                          (titolo, uid, utente["id"])).fetchone()
 
 
@@ -286,7 +278,7 @@ def elimina_job(pool: ConnectionPool, utente: dict, job_id) -> dict | None:
         return None
     with pool.connection() as c:
         return c.execute("DELETE FROM job WHERE id = %s AND proprietario_id = %s "
-                         "AND stato NOT IN ('in_coda', 'in_elaborazione') RETURNING id",
+                         "AND stato NOT IN ('in_coda', 'in_elaborazione') AND drive_percorso IS NULL RETURNING id",
                          (uid, utente["id"])).fetchone()
 
 
@@ -295,8 +287,8 @@ def elimina_job(pool: ConnectionPool, utente: dict, job_id) -> dict | None:
 # scaduti semplicemente non ci sono, e si lavora sugli altri.
 
 _CAMPI_TESTO = ("j.id, j.titolo, j.progetto_id, j.creato_il, j.durata_s, j.lingua, j.parole, j.dimensione, "
-                "j.testo_scade_il, (j.drive_percorso IS NOT NULL AND NOT j.drive_aggiornare) AS sul_drive")
-_MIEI = "id = ANY(%s) AND proprietario_id = %s AND stato = 'completato'"
+                "j.testo_scade_il")
+_MIEI = "id = ANY(%s) AND proprietario_id = %s AND stato = 'completato' AND testo IS NOT NULL"
 
 
 def _uuid_validi(valori: list) -> list[UUID]:
@@ -306,7 +298,7 @@ def _uuid_validi(valori: list) -> list[UUID]:
 def testi_di(pool: ConnectionPool, utente: dict) -> list[dict]:
     with pool.connection() as c:
         return c.execute(f"SELECT {_CAMPI_TESTO} FROM job j WHERE j.proprietario_id = %s AND j.stato = 'completato' "
-                         "ORDER BY j.creato_il DESC", (utente["id"],)).fetchall()
+                         "AND j.testo IS NOT NULL ORDER BY j.creato_il DESC", (utente["id"],)).fetchall()
 
 
 def _senza_accenti(sql: str) -> str:
@@ -330,6 +322,11 @@ def cerca_testi(pool: ConnectionPool, utente: dict, parole: str) -> list[dict]:
             for r in righe]
 
 
+def estratto(unito: str, punto: int) -> str:
+    """Come cerca_testi, ma su un testo che non è nel database. `punto` parte da 1."""
+    return _parole_intere(unito[max(0, punto - 61):][:180], punto > 61).strip()
+
+
 def _parole_intere(pezzo: str, tagliato_prima: bool) -> str:
     """Toglie le parole spezzate ai bordi, senza mai toccare quelle cercate, che iniziano dopo 60 caratteri."""
     tagliato_dopo = len(pezzo) == 180
@@ -344,7 +341,7 @@ def sposta_testi(pool: ConnectionPool, utente: dict, ids: list, progetto_id: int
     with pool.connection() as c, c.transaction():
         if not _progetto_suo(c, utente, progetto_id):
             return []
-        return c.execute(f"UPDATE job SET progetto_id = %s, drive_aggiornare = TRUE WHERE {_MIEI} RETURNING id",
+        return c.execute(f"UPDATE job SET progetto_id = %s WHERE {_MIEI} RETURNING id",
                          (progetto_id, _uuid_validi(ids), utente["id"])).fetchall()
 
 
@@ -370,22 +367,76 @@ def titoli_di(pool: ConnectionPool, utente: dict, ids: list) -> list[dict]:
                          (_uuid_validi(ids), utente["id"])).fetchall()
 
 
-# --- copia sul drive ---------------------------------------------------------
+# --- testi sul drive (drive.py) ------------------------------------------------
+# Le funzioni con `c` lavorano dentro la transazione che tiene il lucchetto: pagina e worker una alla volta.
+
+def blocca_drive(c):
+    c.execute("SELECT pg_advisory_xact_lock(hashtext('trascrivo:drive'))")
+
+
+def progetti_in(c, utente: dict) -> list[dict]:
+    return c.execute("SELECT id, nome FROM progetti WHERE proprietario_id = %s ORDER BY id", (utente["id"],)).fetchall()
+
+
+def progetto_in(c, utente: dict, nome: str) -> int:
+    """Per una cartella creata dal drive."""
+    return c.execute("INSERT INTO progetti (proprietario_id, nome) VALUES (%s, %s) ON CONFLICT (proprietario_id, nome) "
+                     "DO UPDATE SET nome = EXCLUDED.nome RETURNING id", (utente["id"], nome)).fetchone()["id"]
+
+
+_CAMPI_DRIVE = "id, progetto_id, creato_il, durata_s, lingua, drive_percorso, drive_id, drive_parole AS parole"
+
+
+def righe_drive(c, utente: dict) -> list[dict]:
+    return c.execute(f"SELECT {_CAMPI_DRIVE} FROM job WHERE proprietario_id = %s AND drive_percorso IS NOT NULL",
+                     (utente["id"],)).fetchall()
+
+
+def togli_riga_drive(c, job_id: UUID):
+    c.execute("DELETE FROM job WHERE id = %s AND drive_percorso IS NOT NULL", (job_id,))
+
+
+def segna_riga_drive(c, utente: dict, riga: dict | None, percorso: str, file_id: str, progetto_id: int | None,
+                     parole: int | None, quando: dt.datetime | None) -> dict:
+    """La riga di un file. None = messo a mano sul drive: niente modello, quindi non conta tra le trascrizioni."""
+    if riga is None:
+        return c.execute("INSERT INTO job (proprietario_id, progetto_id, stato, lingua, modello, creato_il, "
+                         "drive_percorso, drive_id, drive_parole) VALUES (%s, %s, 'completato', '', '', %s, %s, %s, "
+                         f"%s) RETURNING {_CAMPI_DRIVE}",
+                         (utente["id"], progetto_id, quando, percorso, file_id, parole)).fetchone()
+    parole = riga["parole"] if parole is None else parole
+    prima = (riga["drive_percorso"], riga["drive_id"], riga["progetto_id"], riga["parole"])
+    if (percorso, file_id, progetto_id, parole) == prima:
+        return riga
+    return c.execute("UPDATE job SET drive_percorso = %s, drive_id = %s, progetto_id = %s, drive_parole = %s "
+                     f"WHERE id = %s AND proprietario_id = %s RETURNING {_CAMPI_DRIVE}",
+                     (percorso, file_id, progetto_id, parole, riga["id"], utente["id"])).fetchone()
+
+
+def cartella_rinominata(c, utente: dict, prima: str, dopo: str):
+    c.execute("UPDATE job SET drive_percorso = %s || substr(drive_percorso, %s) WHERE proprietario_id = %s "
+              "AND starts_with(drive_percorso, %s)", (dopo, len(prima) + 1, utente["id"], f"{prima}/"))
+
 
 def prossimo_per_drive(pool: ConnectionPool, email: str) -> dict | None:
+    """Un testo finito che è ancora qui. Finché aspetta il drive non scade."""
     with pool.connection() as c:
-        return c.execute("SELECT j.id, j.titolo, j.testo, j.creato_il, j.progetto_id, j.drive_percorso, "
-                         "p.nome AS progetto FROM job j JOIN utenti u ON u.id = j.proprietario_id "
-                         "LEFT JOIN progetti p ON p.id = j.progetto_id WHERE u.email = %s AND j.stato = 'completato' "
-                         "AND j.drive_aggiornare AND j.testo <> '' ORDER BY j.creato_il LIMIT 1", (email,)).fetchone()
+        return c.execute("UPDATE job SET testo_scade_il = NULL FROM (SELECT j.id, p.nome AS progetto FROM job j "
+                         "JOIN utenti u ON u.id = j.proprietario_id LEFT JOIN progetti p ON p.id = j.progetto_id "
+                         "WHERE u.email = %s AND j.stato = 'completato' AND j.testo <> '' "
+                         "ORDER BY j.creato_il LIMIT 1) t WHERE job.id = t.id "
+                         "RETURNING job.id, proprietario_id, titolo, testo, creato_il, progetto_id, progetto",
+                         (email,)).fetchone()
 
 
-def copiato_sul_drive(pool: ConnectionPool, job: dict, percorso: str):
-    """Se mentre si copiava è cambiato qualcosa, resta da aggiornare."""
-    with pool.connection() as c:
-        c.execute("UPDATE job SET drive_percorso = %s, drive_aggiornare = (titolo <> %s OR testo <> %s "
-                  "OR progetto_id IS DISTINCT FROM %s) WHERE id = %s",
-                  (percorso, job["titolo"], job["testo"], job["progetto_id"], job["id"]))
+def passa_al_drive(c, utente: dict, job: dict, percorso: str, file_id: str, parole: int) -> bool:
+    """Da qui il testo e il titolo stanno solo nel file. False se nel frattempo sono cambiati."""
+    c.execute("DELETE FROM job WHERE proprietario_id = %s AND drive_percorso = %s", (utente["id"], percorso))
+    fatto = c.execute("UPDATE job SET testo = NULL, segmenti = NULL, titolo = '', drive_percorso = %s, drive_id = %s, "
+                      "drive_parole = %s WHERE id = %s AND testo = %s AND titolo = %s "
+                      "AND progetto_id IS NOT DISTINCT FROM %s",
+                      (percorso, file_id, parole, job["id"], job["testo"], job["titolo"], job["progetto_id"]))
+    return fatto.rowcount == 1
 
 
 # --- job: lato worker -------------------------------------------------------
@@ -536,7 +587,8 @@ def elenco_utenti(pool: ConnectionPool) -> list[dict]:
             "  coalesce(sum(file) FILTER (WHERE giorno > current_date - 30), 0)::int AS file_mese, "
             "  coalesce(sum(secondi) FILTER (WHERE giorno > current_date - 30), 0) AS secondi_mese "
             "  FROM consumi WHERE utente_id = u.id) k "
-            "CROSS JOIN LATERAL (SELECT count(*) FILTER (WHERE creato_il > now() - interval '1 day') AS job_oggi, "
+            "CROSS JOIN LATERAL (SELECT count(*) FILTER (WHERE modello <> '' AND creato_il > now() - interval '1 day') "
+            "  AS job_oggi, "
             "  count(*) FILTER (WHERE stato = 'completato') AS testi, "
             "  coalesce(sum(dimensione), 0)::bigint AS spazio FROM job WHERE proprietario_id = u.id) j "
             "ORDER BY u.creato_il").fetchall()
