@@ -154,6 +154,7 @@ input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: var(-
 .comandi { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 14px; width: 100%; text-align: left; }
 .comandi label, .interruttore legend { font-size: 14px; font-weight: 600; }
 .comandi > label > :is(input, select) { display: block; width: 100%; margin-top: 6px; font-size: 16px; font-weight: 400; }
+.comandi label:has(+ [hidden]) { grid-column: span 2; }
 .interruttore { display: flex; min-width: 0; border: 0; position: relative; margin-top: 28px; padding: 3px; height: 44px; border-radius: 999px; background: var(--superficie-2); }
 .interruttore legend { position: absolute; top: -28px; left: 0; padding: 0; }
 .interruttore label { position: relative; cursor: pointer; }
@@ -294,9 +295,9 @@ mark { background: var(--evidenza); color: inherit; border-radius: 3px; }
 .formati b { font: 700 17px/1 var(--titoli); }
 .in-riga { display: flex; align-items: end; gap: 12px; }
 .in-riga label { flex: 1; margin-top: 0; }
-.cartella { margin-top: 18px; padding: 16px 18px 18px; border: 1px solid var(--linea); border-left: 5px solid var(--striscia); border-radius: 12px; }
-.cartella label:first-of-type { margin-top: 0; }
-.cartella h3 + label:first-of-type { margin-top: 12px; }
+.progetto { margin-top: 18px; padding: 16px 18px 18px; border: 1px solid var(--linea); border-left: 5px solid var(--striscia); border-radius: 12px; }
+.progetto label:first-of-type { margin-top: 0; }
+.progetto h3 + label:first-of-type { margin-top: 12px; }
 
 /* --- lettura -------------------------------------------------------------------------------------- */
 
@@ -312,8 +313,8 @@ mark { background: var(--evidenza); color: inherit; border-radius: 3px; }
 .lettura-testa .onde { max-width: 520px; margin-top: 12px; }
 .custodia { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 10px; margin-top: 2px; }
 .custodia p { flex: 1 0 100%; }
-.cartella-testo { display: flex; align-items: center; gap: 10px; margin-left: auto; font-size: 15px; font-weight: 600; }
-.cartella-testo select { width: 210px; font-weight: 400; }
+.progetto-testo { display: flex; align-items: center; gap: 10px; margin-left: auto; font-size: 15px; font-weight: 600; }
+.progetto-testo select { width: 210px; font-weight: 400; }
 
 .barra-lettura { position: sticky; top: 68px; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 10px 20px; padding: 10px var(--bordo); background: var(--vetro-forte); border-block: 1px solid var(--vetro-bordo);
   -webkit-backdrop-filter: blur(18px) saturate(170%); backdrop-filter: blur(18px) saturate(170%); }
@@ -362,8 +363,8 @@ mark { background: var(--evidenza); color: inherit; border-radius: 3px; }
 .modulo-invito { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; align-items: end; gap: 14px; margin-top: 14px; }
 .modulo-invito label { font-size: 14px; font-weight: 600; }
 .modulo-invito :is(input, select):not([type=checkbox]) { display: block; width: 100%; margin-top: 6px; font-size: 16px; font-weight: 400; }
-.cartellino { margin-top: 16px; padding: 16px 20px; border-radius: 12px; background: var(--verde-tenue); }
-.cartellino code { display: block; margin: 8px 0 12px; font: 600 15px/1.45 var(--testo); overflow-wrap: anywhere; user-select: all; }
+.avviso-invito { margin-top: 16px; padding: 16px 20px; border-radius: 12px; background: var(--verde-tenue); }
+.avviso-invito code { display: block; margin: 8px 0 12px; font: 600 15px/1.45 var(--testo); overflow-wrap: anywhere; user-select: all; }
 
 /* --- cambio di tema: il nuovo entra in un cerchio (js/tema.js) --------------------------------------------- */
 
@@ -414,8 +415,8 @@ mark { background: var(--evidenza); color: inherit; border-radius: 3px; }
   .con-scelta .sezione:last-child { padding-bottom: 180px; }
   .con-scelta ~ .messaggio { bottom: 136px; }
   .lettura-testa { padding-block: 12px 18px; }
-  .cartella-testo { flex: 1 0 100%; margin-left: 0; }
-  .cartella-testo select { flex: 1; width: auto; }
+  .progetto-testo { flex: 1 0 100%; margin-left: 0; }
+  .progetto-testo select { flex: 1; width: auto; }
   .foglio { --margine: 0px; margin: 16px 12px 110px; padding: 22px 18px; }
   #testo { font-size: 17px; line-height: 1.65; }
   #testo p { display: block; }
@@ -428,7 +429,7 @@ mark { background: var(--evidenza); color: inherit; border-radius: 3px; }
   .modulo-invito { grid-template-columns: 1fr; }
 }
 @media (max-width: 479px) {
-  .nome-e-data span, .sezione-testa .bottone i, #gestisci-cartelle span { display: none; }
+  .nome-e-data span, .sezione-testa .bottone i, #gestisci-progetti span { display: none; }
   .sezione-testa .bottone { padding-inline: 14px; }
   .sorgenti { gap: 10px; }
   .sorgente { gap: 10px; padding-right: 8px; font-size: 15px; }

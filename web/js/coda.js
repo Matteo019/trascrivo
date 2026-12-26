@@ -2,7 +2,7 @@
 
 import { $, api, attivo, chiedi, data, disegnaElenco, el, messaggio, minuti, percento, PUNTO, sessione, tondo } from "./comune.js";
 import { avvisaFine } from "./avvisi.js";
-import { colore, nomeCartella } from "./cartelle.js";
+import { colore, nomeProgetto } from "./progetti.js";
 import { aggiornaRaccolta, titoloDi } from "./raccolta.js";
 
 let lavori = [];
@@ -31,7 +31,7 @@ async function finiti(usciti) {
 }
 
 function disegna() {
-  disegnaElenco($("job"), lavori, (j) => [j, colore(j.progetto_id), nomeCartella(j.progetto_id)], riga);
+  disegnaElenco($("job"), lavori, (j) => [j, colore(j.progetto_id), nomeProgetto(j.progetto_id)], riga);
   $("sezione-coda").hidden = !lavori.length && !$("caricamenti").children.length;
 }
 new MutationObserver(disegna).observe($("caricamenti"), { childList: true });
@@ -46,9 +46,9 @@ function riga(j) {
     annullato: () => "annullata",
   }[j.stato]();
   const [numero, unita] = j.stato === "in_elaborazione" ? [perc, "%"] : minuti(j.durata_s).split(" ");
-  const cartella = nomeCartella(j.progetto_id);
+  const progetto = nomeProgetto(j.progetto_id);
   const li = el("li", { class: colore(j.progetto_id) },
-    el("div", { class: "corpo" }, titolo, el("p", { class: "dettagli" }, cartella && el("b", {}, cartella), cartella && PUNTO,
+    el("div", { class: "corpo" }, titolo, el("p", { class: "dettagli" }, progetto && el("b", {}, progetto), progetto && PUNTO,
       data(j.creato_il), el("span", { class: "solo-stretto" }, PUNTO, `${numero}\u00a0${unita}`), PUNTO, stato)),
     el("p", { class: "durata" }, String(numero), el("small", {}, unita)),
     el("div", { class: "azioni" }, attivo(j) ? tondo("chiudi", `Annulla «${nome}»`, "togli", () => annulla(j))
@@ -78,4 +78,4 @@ async function togli(j, ferma) {
 }
 
 document.addEventListener("caricato", aggiornaCoda);
-document.addEventListener("cartelle", disegna);
+document.addEventListener("progetti", disegna);

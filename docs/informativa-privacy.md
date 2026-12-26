@@ -24,7 +24,7 @@ vocale eseguito in locale (Whisper). Audio e testo **non vengono inviati a servi
 intelligenza artificiale di terzi**.
 
 I testi finiti restano in una raccolta personale, dove l'utente può leggerli, correggerli, ordinarli in
-cartelle, cercarli e scaricarli. Nella raccolta può importare anche file di testo (.txt) che ha già.
+progetti, cercarli e scaricarli. Nella raccolta può importare anche file di testo (.txt) che ha già.
 
 ## 3. Quali dati trattiamo
 
@@ -34,8 +34,8 @@ cartelle, cercarli e scaricarli. Nella raccolta può importare anche file di tes
 | File audio caricati o registrati | Fare la trascrizione | **Cancellati appena la trascrizione è terminata**, anche in caso di errore o annullamento |
 | Testo delle trascrizioni, anche parziale durante il lavoro, con le correzioni dell'utente; testo dei file .txt importati | Permettere all'utente di leggerlo, correggerlo, cercarlo e scaricarlo | **[7] giorni**, che l'utente può prolungare, oppure **senza scadenza** se sceglie "Conserva"; meno se lo elimina prima con il pulsante "Elimina" |
 | Titolo del testo (proposto dal nome del file, modificabile) | Riconoscere e cercare i testi | Come il testo |
-| Dati del job (stato, date, durata dell'audio, lingua, cartella, eventuale errore tecnico) | Gestire la coda e l'assistenza | Come il testo; i job falliti o annullati per [7] giorni |
-| Cartelle: nome e glossario (parole scritte dall'utente) | Ordinare i testi e migliorare il riconoscimento dei termini tecnici | Finché l'utente non elimina la cartella |
+| Dati del job (stato, date, durata dell'audio, lingua, progetto, eventuale errore tecnico) | Gestire la coda e l'assistenza | Come il testo; i job falliti o annullati per [7] giorni |
+| Progetti: nome e glossario (parole scritte dall'utente) | Ordinare i testi e migliorare il riconoscimento dei termini tecnici | Finché l'utente non elimina il progetto |
 | Cookie tecnico di sessione | Tenere l'utente collegato | Fino all'uscita o a [7] giorni |
 | Impronte (hash) di indirizzo IP ed email dei tentativi di accesso falliti | Proteggere gli account da tentativi ripetuti | 24 ore |
 | Indirizzo IP in chiaro dei tentativi di accesso falliti, nei log tecnici del server | Accorgersi di chi prova a entrare senza averne diritto | Finché restano negli ultimi 15 MB di log, poi si cancellano da soli [indicare all'incirca quanto tempo è] |
@@ -71,7 +71,7 @@ per account e trascrizioni; legittimo interesse alla sicurezza (art. 6.1.f) per 
   fornitore che tratta i dati in transito. [Verificare con il consulente le condizioni contrattuali (DPA) e
   i trasferimenti extra UE.]
 - **L'amministratore del servizio** vede l'elenco degli utenti e lo stato dei job (data, durata, esito), ma il
-  servizio **non gli mostra titoli, testi e cartelle** degli altri utenti. Ha accesso tecnico al server e
+  servizio **non gli mostra titoli, testi e progetti** degli altri utenti. Ha accesso tecnico al server e
   quindi, in linea di principio, ai dati memorizzati. [Descrivere le misure organizzative adottate.]
 - Nessun altro destinatario. I dati non vengono venduti né ceduti.
 

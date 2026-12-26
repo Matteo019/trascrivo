@@ -1,4 +1,4 @@
-"""La raccolta: testi importati, cartelle, conservazione, ricerca, operazioni su più testi."""
+"""La raccolta: testi importati, progetti, conservazione, ricerca, operazioni su più testi."""
 
 import datetime as dt
 import io
@@ -24,11 +24,11 @@ def raccolta(cliente):
 
 def test_testo_importato_nella_raccolta(utenti, pool):
     anna = utenti["anna"]
-    cartella = anna.post("/api/progetti", json={"nome": "Appunti"}).json()["id"]
-    r = anna.importa("Città\n\ne campagna", titolo="Vecchi appunti", progetto=cartella)
+    progetto = anna.post("/api/progetti", json={"nome": "Appunti"}).json()["id"]
+    r = anna.importa("Città\n\ne campagna", titolo="Vecchi appunti", progetto=progetto)
     assert r.status_code == 201
     testo = r.json()
-    assert testo["titolo"] == "Vecchi appunti" and testo["progetto_id"] == cartella and testo["importato"] is True
+    assert testo["titolo"] == "Vecchi appunti" and testo["progetto_id"] == progetto and testo["importato"] is True
     assert testo["parole"] == 3 and testo["dimensione"] == len("Città\n\ne campagna".encode())
     assert testo["durata_s"] is None and testo["testo_scade_il"]
     assert raccolta(anna) == [testo]
@@ -118,9 +118,9 @@ def test_txt_scaricato_da_qui_ritrova_i_tempi(utenti, job_completato_di_anna):
     assert srt.startswith("1\n00:00:00,000 --> ") and "\n00:01:05,000 --> 00:01:06,000\nUn altro paragrafo." in srt
 
 
-# --- cartelle ------------------------------------------------------------------------------
+# --- progetti ------------------------------------------------------------------------------
 
-def test_cartella_con_un_nome_gia_usato(utenti):
+def test_progetto_con_un_nome_gia_usato(utenti):
     """«Crea e sposta» usa quella che c'è; un glossario scritto adesso invece non si perde in silenzio."""
     anna = utenti["anna"]
     prima = anna.post("/api/progetti", json={"nome": "Analisi", "glossario": "derivata"}).json()
@@ -129,16 +129,16 @@ def test_cartella_con_un_nome_gia_usato(utenti):
     assert anna.get("/api/progetti").json() == [prima]
 
 
-def test_sposta_e_cartella_eliminata(utenti, job_completato_di_anna):
+def test_sposta_e_progetto_eliminato(utenti, job_completato_di_anna):
     anna = utenti["anna"]
-    cartella = anna.post("/api/progetti", json={"nome": "Analisi"}).json()["id"]
+    progetto = anna.post("/api/progetti", json={"nome": "Analisi"}).json()["id"]
     altro = anna.importa().json()["id"]
-    r = anna.post("/api/testi/sposta", json={"ids": [job_completato_di_anna, altro], "progetto": cartella})
-    assert r.status_code == 200 and {t["progetto_id"] for t in raccolta(anna)} == {cartella}
+    r = anna.post("/api/testi/sposta", json={"ids": [job_completato_di_anna, altro], "progetto": progetto})
+    assert r.status_code == 200 and {t["progetto_id"] for t in raccolta(anna)} == {progetto}
     anna.post("/api/testi/sposta", json={"ids": [altro], "progetto": None})
-    assert {t["id"]: t["progetto_id"] for t in raccolta(anna)} == {job_completato_di_anna: cartella, altro: None}
-    # via la cartella, i testi restano
-    assert anna.delete(f"/api/progetti/{cartella}").status_code == 200
+    assert {t["id"]: t["progetto_id"] for t in raccolta(anna)} == {job_completato_di_anna: progetto, altro: None}
+    # via il progetto, i testi restano
+    assert anna.delete(f"/api/progetti/{progetto}").status_code == 200
     assert {t["id"]: t["progetto_id"] for t in raccolta(anna)} == {job_completato_di_anna: None, altro: None}
     for sbagliata in ("1", 1.5, True, [1], 10**30):
         r = anna.post("/api/testi/sposta", json={"ids": [altro], "progetto": sbagliata})

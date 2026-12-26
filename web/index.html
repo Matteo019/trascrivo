@@ -37,7 +37,7 @@
     <symbol id="i-su" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-giu" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-spunta" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-    <symbol id="i-cartella" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-progetto" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></g></symbol>
     <symbol id="i-chiuso" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></g></symbol>
     <symbol id="i-aperto" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.7-1.5"/></g></symbol>
   </defs>
@@ -123,7 +123,7 @@
     <div id="livello" class="onde" role="meter" aria-label="Livello del microfono" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
     <div class="comandi">
       <label>Titolo <input id="titolo-nuovo" maxlength="150" placeholder="facoltativo" autocomplete="off" enterkeyhint="done"></label>
-      <label>Cartella <select id="cartella"><option value="">Nessuna</option></select></label>
+      <label>Progetto <select id="progetto"><option value="">Nessuno</option></select></label>
       <fieldset class="interruttore">
         <legend>Lingua</legend>
         <label><input type="radio" name="lingua" value="it"><span>Italiano</span></label>
@@ -145,14 +145,14 @@
       <div class="sezione-testa">
         <h2 id="titolo-raccolta">Raccolta</h2>
         <button type="button" id="importa" class="bottone"><svg class="icona" aria-hidden="true"><use href="#i-carica"/></svg><span>Importa<i> .txt</i></span></button>
-        <button type="button" id="gestisci-cartelle" class="bottone" aria-label="Cartelle e glossari"><svg class="icona" aria-hidden="true"><use href="#i-cartella"/></svg><span>Cartelle</span></button>
+        <button type="button" id="gestisci-progetti" class="bottone" aria-label="Progetti e glossari"><svg class="icona" aria-hidden="true"><use href="#i-progetto"/></svg><span>Progetti</span></button>
         <input type="file" id="file-testo" accept=".txt,text/plain" multiple hidden>
         <form class="cerca" id="form-cerca" role="search">
           <svg class="icona" aria-hidden="true"><use href="#i-cerca"/></svg>
           <input type="search" id="cerca" aria-label="Cerca nei titoli e nei testi" placeholder="Cerca nei titoli e nei testi" autocomplete="off" maxlength="200" enterkeyhint="search">
         </form>
       </div>
-      <div id="filtro-cartelle" class="pillole" role="group" aria-label="Mostra una cartella"></div>
+      <div id="filtro-progetti" class="pillole" role="group" aria-label="Mostra un progetto"></div>
       <div id="riga-elenco" class="riga-elenco" hidden>
         <label class="scegli-tutti"><input type="checkbox" id="scegli-tutti" class="casella" aria-label="Scegli tutti i testi mostrati"><span id="conteggio" role="status"></span></label>
         <label class="ordina">Ordina per
@@ -186,7 +186,7 @@
 
   <div id="barra-scelta" class="barra-scelta" role="toolbar" aria-label="Testi scelti" hidden>
     <p><b id="quanti" aria-hidden="true"></b><span id="scelti" aria-hidden="true"></span><span id="quanti-voce" class="solo-voce" role="status"></span></p>
-    <button type="button" id="scelta-sposta" class="bottone"><svg class="icona" aria-hidden="true"><use href="#i-cartella"/></svg>Sposta</button>
+    <button type="button" id="scelta-sposta" class="bottone"><svg class="icona" aria-hidden="true"><use href="#i-progetto"/></svg>Sposta</button>
     <button type="button" id="scelta-conserva" class="bottone"></button>
     <button type="button" id="scelta-elimina" class="bottone"><svg class="icona" aria-hidden="true"><use href="#i-cestino"/></svg>Elimina</button>
     <button type="button" id="scelta-scarica" class="bottone primario"><svg class="icona" aria-hidden="true"><use href="#i-scarica"/></svg>Scarica</button>
@@ -212,7 +212,7 @@
       <p id="scadenza"></p>
       <button type="button" id="conserva" class="bottone"></button>
       <button type="button" id="prolunga" class="bottone"></button>
-      <label class="cartella-testo">Cartella <select id="cartella-testo"></select></label>
+      <label class="progetto-testo">Progetto <select id="progetto-testo"></select></label>
     </div>
     <div id="onde-lettura" class="onde" aria-hidden="true" hidden></div>
   </header>
@@ -261,7 +261,7 @@
       <label>Ruolo <select name="ruolo"><option value="user">Utente</option><option value="admin">Amministratore</option></select></label>
       <button type="submit" class="bottone primario">Crea il link di invito</button>
     </form>
-    <div id="link-invito" class="cartellino" role="status" hidden></div>
+    <div id="link-invito" class="avviso-invito" role="status" hidden></div>
     <ul id="admin-inviti" class="lavori pannello"></ul>
     <h2>Utenti</h2>
     <p>Limiti vuoti = valori predefiniti del server.</p>
@@ -282,25 +282,25 @@
   <h2 id="sposta-titolo"></h2>
   <ul id="sposta-dove" class="formati"></ul>
   <form id="form-sposta" class="in-riga">
-    <label>In una cartella nuova <input name="nome" maxlength="100" autocomplete="off" enterkeyhint="done" required></label>
+    <label>In un progetto nuovo <input name="nome" maxlength="100" autocomplete="off" enterkeyhint="done" required></label>
     <button type="submit" class="bottone">Crea e sposta</button>
   </form>
   <p class="errore" id="errore-sposta" role="alert"></p>
   <form method="dialog" class="azioni"><button class="bottone">Chiudi</button></form>
 </dialog>
 
-<dialog id="dialogo-cartelle" class="dialogo largo" aria-labelledby="cartelle-titolo">
-  <h2 id="cartelle-titolo">Cartelle e glossari</h2>
-  <p>Il glossario contiene i termini che Whisper deve scrivere giusti quando trascrive per quella cartella, uno per
-    riga o separati da virgola. Ne usa al massimo circa 500 caratteri.</p>
-  <ul id="elenco-cartelle"></ul>
-  <form id="form-cartella" class="cartella">
-    <h3>Nuova cartella</h3>
+<dialog id="dialogo-progetti" class="dialogo largo" aria-labelledby="progetti-titolo">
+  <h2 id="progetti-titolo">Progetti e glossari</h2>
+  <p>Un progetto tiene insieme i testi della stessa cosa, per esempio un corso o un cliente. Nel glossario metti i nomi e
+    i termini difficili da scrivere giusti, uno per riga o separati da virgola: al massimo circa 500 caratteri.</p>
+  <ul id="elenco-progetti"></ul>
+  <form id="form-progetto" class="progetto">
+    <h3>Nuovo progetto</h3>
     <label>Nome <input name="nome" maxlength="100" autocomplete="off" required></label>
     <label>Glossario <textarea name="glossario" rows="2" maxlength="5000"></textarea></label>
     <div class="azioni"><button type="submit" class="bottone primario">Crea</button></div>
   </form>
-  <p class="errore" id="errore-cartelle" role="alert"></p>
+  <p class="errore" id="errore-progetti" role="alert"></p>
   <form method="dialog" class="azioni"><button class="bottone">Chiudi</button></form>
 </dialog>
 

@@ -4,8 +4,7 @@ Trascrizione di un file audio con checkpoint.
 L'audio passa a faster-whisper con il VAD attivo (salta i silenzi), a blocchi di 10 minuti tagliati nelle
 pause: così la RAM non cresce con la durata del file. I segmenti vengono scritti
 man mano nel database insieme al punto raggiunto, così un job interrotto (riavvio, crash, errore)
-riparte da lì e non dall'inizio. Questo sostituisce la cartella
-da_ritrascrivere/ dell'app desktop: stesso scopo, non perdere il lavoro già fatto.
+riparte da lì e non dall'inizio.
 """
 
 import logging

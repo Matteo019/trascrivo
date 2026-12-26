@@ -28,8 +28,8 @@ log = logging.getLogger(__name__)
 CARTELLA_WEB = Path(__file__).resolve().parent.parent / "web"
 METODI_SICURI = {"GET", "HEAD", "OPTIONS"}
 NON_TROVATO = "Non trovato."
-SENZA_CARTELLA = "Cartella non trovata."
-DOPPIONE = "Hai già una cartella con questo nome."
+SENZA_PROGETTO = "Progetto non trovato."
+DOPPIONE = "Hai già un progetto con questo nome."
 # rate limiting dei tentativi falliti (accesso e cambio password)
 FINESTRA_MINUTI = 15
 MAX_PER_EMAIL = 5
@@ -217,12 +217,12 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
                 "csrf": utente["csrf"], "limiti": limiti(utente), "lingue": LINGUE,
                 "lingua_predefinita": cfg.lingua, "conservazione_giorni": cfg.giorni_conservazione}
 
-    # --- progetti: nella pagina sono le cartelle -----------------------------
+    # --- progetti -----------------------------
 
     def dati_progetto(dati: dict) -> tuple[str, str]:
         nome = str(dati.get("nome", "")).strip()[:100]
         if not nome:
-            raise HTTPException(400, "Il nome della cartella è obbligatorio.")
+            raise HTTPException(400, "Il nome del progetto è obbligatorio.")
         return nome, str(dati.get("glossario", ""))[:5000]
 
     @app.get("/api/progetti")
@@ -297,7 +297,7 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
                                           titolo)
             if job is None:
                 destinazione.unlink(missing_ok=True)
-                raise HTTPException(404, SENZA_CARTELLA)
+                raise HTTPException(404, SENZA_PROGETTO)
         finally:
             temporaneo.unlink(missing_ok=True)
         log.info("job %s: in coda", job_id)
@@ -451,7 +451,7 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
         riga = await run_in_threadpool(repo.importa_testo, pool, utente, progetto, titolo, testo,
                                        cfg.giorni_conservazione)
         if riga is None:
-            raise HTTPException(404, SENZA_CARTELLA)
+            raise HTTPException(404, SENZA_PROGETTO)
         log.info("job %s: testo importato", riga["id"])
         return riga
 
@@ -467,7 +467,7 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
     def sposta(dati: dict = Body(...), utente: dict = Depends(utente_corrente)):
         progetto = dati.get("progetto")
         if progetto is not None and type(progetto) is not int:
-            raise HTTPException(400, "Cartella non valida.")
+            raise HTTPException(400, "Progetto non valido.")
         return almeno_uno(repo.sposta_testi(pool, utente, scelti(dati), progetto))
 
     @app.post("/api/testi/conserva")

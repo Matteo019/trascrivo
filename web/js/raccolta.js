@@ -1,13 +1,13 @@
-// La raccolta: tutti i testi finiti, trascritti qui o importati. Cartelle, ricerca, ordine, conservazione e
+// La raccolta: tutti i testi finiti, trascritti qui o importati. Progetti, ricerca, ordine, conservazione e
 // operazioni su più testi insieme.
 
 import { $, api, chiedi, data, disegnaElenco, el, giorniRimasti, giorno, icona, messaggio, minuti, parole, peso, PUNTO, semplice, sessione, testiInTutto, tondo, zitto } from "./comune.js";
-import { cartelle, colore, creaCartella, nomeCartella } from "./cartelle.js";
+import { colore, creaProgetto, nomeProgetto, progetti } from "./progetti.js";
 import { apriScarica, apriScaricaInsieme } from "./scarica.js";
 
 const RIPENSAMENTO = 8000;         // tempo per annullare un'eliminazione
 let testi = null;                  // null = non ancora arrivati dal server
-let mostrata = "tutte";            // cartella mostrata: "tutte", "nessuna" oppure un ID
+let mostrato = "tutti";            // progetto mostrato: "tutti", "nessuno" oppure un ID
 let trovati = null;                // risultati della ricerca, ID -> pezzo di testo; null = nessuna ricerca
 let freschi = new Set();           // appena arrivati
 let cestino = null;                // { ids, timer }: eliminati, ma si può ancora tornare indietro
@@ -16,7 +16,7 @@ let ultimo = null;                 // ultima casella toccata, per scegliere una 
 
 export const titoloDi = (t) => t.titolo || "Senza titolo";
 export const testo = (id) => testi?.find((t) => t.id === id);
-export const cartellaMostrata = () => (typeof mostrata === "number" ? mostrata : null);
+export const progettoMostrato = () => (typeof mostrato === "number" ? mostrato : null);
 // le parole cercate, per ritrovarle evidenziate aprendo un risultato
 export const cercate = (id) => (trovati?.get(id) ? $("cerca").value.trim() : "");
 
@@ -48,32 +48,32 @@ $("ordina").value = localStorage.getItem("ordine") in ORDINI ? localStorage.getI
 $("ordina").addEventListener("change", () => { localStorage.setItem("ordine", $("ordina").value); disegna(); });
 
 const presenti = () => (testi ?? []).filter((t) => !cestino?.ids.includes(t.id));
-const inCartella = (t, c) => c === "tutte" || (t.progetto_id ?? "nessuna") === c;
-const visibili = () => presenti().filter((t) => inCartella(t, mostrata) && (!trovati || trovati.has(t.id))).sort(ORDINI[$("ordina").value]);
+const inProgetto = (t, c) => c === "tutti" || (t.progetto_id ?? "nessuno") === c;
+const visibili = () => presenti().filter((t) => inProgetto(t, mostrato) && (!trovati || trovati.has(t.id))).sort(ORDINI[$("ordina").value]);
 
 function disegna() {
   if (!testi) return;
   disegnaPillole();
   const righe = visibili();
   for (const id of scelti) if (!righe.some((t) => t.id === id)) scelti.delete(id);      // non si agisce su quello che non si vede
-  disegnaElenco($("testi"), righe, (t) => [t, trovati?.get(t.id), $("cerca").value, colore(t.progetto_id), nomeCartella(t.progetto_id)], riga);
+  disegnaElenco($("testi"), righe, (t) => [t, trovati?.get(t.id), $("cerca").value, colore(t.progetto_id), nomeProgetto(t.progetto_id)], riga);
   const somma = (campo) => righe.reduce((s, t) => s + t[campo], 0);
   $("conteggio").textContent = [testiInTutto(righe.length), parole(somma("parole")), peso(somma("dimensione"))].join(", ");
   $("riga-elenco").hidden = !righe.length;
   const vuota = !presenti().length;
   $("raccolta-vuota").hidden = !vuota;
   $("nessun-testo").hidden = vuota || righe.length > 0;
-  $("nessun-testo").textContent = trovati ? `Nessun testo con «${$("cerca").value.trim()}»${mostrata === "tutte" ? "" : " in questa cartella"}.` : "Questa cartella è vuota.";
-  for (const n of ["form-cerca", "filtro-cartelle"]) $(n).hidden = vuota && !trovati;
+  $("nessun-testo").textContent = trovati ? `Nessun testo con «${$("cerca").value.trim()}»${mostrato === "tutti" ? "" : " in questo progetto"}.` : "Questo progetto è vuoto.";
+  for (const n of ["form-cerca", "filtro-progetti"]) $(n).hidden = vuota && !trovati;
   disegnaScelta();
 }
 
 function riga(t) {
-  const nome = titoloDi(t), cartella = nomeCartella(t.progetto_id), rimasti = t.testo_scade_il && giorniRimasti(t.testo_scade_il);
+  const nome = titoloDi(t), progetto = nomeProgetto(t.progetto_id), rimasti = t.testo_scade_il && giorniRimasti(t.testo_scade_il);
   const estratto = trovati?.get(t.id);
   const durata = t.importato ? [".txt"] : minuti(t.durata_s).split(" ");
   const titolo = el("a", { class: "titolo", href: `#testo=${t.id}`, "data-azione": "apri" }, ...evidenzia(nome));
-  const dettagli = el("p", { class: "dettagli" }, cartella && el("b", {}, cartella), cartella && PUNTO, data(t.creato_il),
+  const dettagli = el("p", { class: "dettagli" }, progetto && el("b", {}, progetto), progetto && PUNTO, data(t.creato_il),
     el("span", { class: "solo-stretto" }, PUNTO, durata.join("\u00a0"), PUNTO, parole(t.parole), PUNTO, peso(t.dimensione)), PUNTO,
     rimasti ? el("span", { class: rimasti.giorni <= 1 ? "urgente" : null, title: `Scade ${giorno(t.testo_scade_il)}` }, rimasti.testo) : "conservato");
   return el("li", { class: `${colore(t.progetto_id)}${freschi.has(t.id) ? " fresco" : ""}` }, el("div", { class: "testo-riga" },
@@ -96,20 +96,20 @@ function evidenzia(t) {
   return i < 0 ? [t] : [t.slice(0, i), el("mark", {}, t.slice(i, i + parole_.length)), t.slice(i + parole_.length)];
 }
 
-// --- cartelle e ricerca ---------------------------------------------------------------------------
+// --- progetti e ricerca ---------------------------------------------------------------------------
 
 function disegnaPillole() {
-  if (typeof mostrata === "number" && !nomeCartella(mostrata)) mostrata = "tutte";
-  const quanti = (c) => presenti().filter((t) => inCartella(t, c)).length;
-  const voci = [["tutte", "Tutti"], ...cartelle.map((c) => [c.id, c.nome])];
-  if (cartelle.length && (quanti("nessuna") || mostrata === "nessuna")) voci.push(["nessuna", "Senza cartella"]);
-  const firma = JSON.stringify([voci.map((v) => [...v, quanti(v[0])]), mostrata]);
-  if ($("filtro-cartelle").firma === firma) return;
-  $("filtro-cartelle").firma = firma;
-  const fuoco = $("filtro-cartelle").contains(document.activeElement);
-  $("filtro-cartelle").replaceChildren(...voci.map(([id, nome]) => el("button", { type: "button", "aria-pressed": String(id === mostrata), class: colore(id),
-    onclick: () => { mostrata = id; disegna(); } }, id === "tutte" ? null : el("i"), nome, el("small", {}, String(quanti(id))))));
-  if (fuoco) $("filtro-cartelle").querySelector("[aria-pressed=true]").focus();
+  if (typeof mostrato === "number" && !nomeProgetto(mostrato)) mostrato = "tutti";
+  const quanti = (c) => presenti().filter((t) => inProgetto(t, c)).length;
+  const voci = [["tutti", "Tutti"], ...progetti.map((c) => [c.id, c.nome])];
+  if (progetti.length && (quanti("nessuno") || mostrato === "nessuno")) voci.push(["nessuno", "Senza progetto"]);
+  const firma = JSON.stringify([voci.map((v) => [...v, quanti(v[0])]), mostrato]);
+  if ($("filtro-progetti").firma === firma) return;
+  $("filtro-progetti").firma = firma;
+  const fuoco = $("filtro-progetti").contains(document.activeElement);
+  $("filtro-progetti").replaceChildren(...voci.map(([id, nome]) => el("button", { type: "button", "aria-pressed": String(id === mostrato), class: colore(id),
+    onclick: () => { mostrato = id; disegna(); } }, id === "tutti" ? null : el("i"), nome, el("small", {}, String(quanti(id))))));
+  if (fuoco) $("filtro-progetti").querySelector("[aria-pressed=true]").focus();
 }
 
 let attesa = 0;
@@ -208,7 +208,7 @@ export async function mettiIn(lista, progetto) {
   for (const s of spostati) for (const t of [testo(s.id), ...lista]) if (t?.id === s.id) t.progetto_id = progetto;
   scelti.clear();
   disegna();
-  const dove = progetto ? `in «${nomeCartella(progetto)}»` : "fuori dalle cartelle";
+  const dove = progetto ? `in «${nomeProgetto(progetto)}»` : "fuori dai progetti";
   messaggio(spostati.length === 1 ? `Spostato ${dove}.` : `${testiInTutto(spostati.length)} spostati ${dove}.`);
   return true;
 }
@@ -216,13 +216,13 @@ export async function mettiIn(lista, progetto) {
 function sposta(lista) {
   const vai = async (progetto) => { if (await mettiIn(lista, progetto)) $("dialogo-sposta").close(); };
   $("sposta-titolo").textContent = lista.length === 1 ? `Sposta «${titoloDi(lista[0])}»` : `Sposta ${testiInTutto(lista.length)}`;
-  $("sposta-dove").replaceChildren(...[...cartelle.map((c) => [c.id, c.nome]), [null, "Fuori dalle cartelle"]].map(([id, nome]) =>
+  $("sposta-dove").replaceChildren(...[...progetti.map((c) => [c.id, c.nome]), [null, "Fuori dai progetti"]].map(([id, nome]) =>
     el("li", {}, el("button", { type: "button", class: colore(id), onclick: () => vai(id) }, el("i"), nome))));
   $("errore-sposta").textContent = "";
   $("form-sposta").reset();
   $("form-sposta").onsubmit = async (ev) => {
     ev.preventDefault();
-    try { await vai((await creaCartella(new FormData(ev.target).get("nome"))).id); } catch (e) { $("errore-sposta").textContent = e.message; }
+    try { await vai((await creaProgetto(new FormData(ev.target).get("nome"))).id); } catch (e) { $("errore-sposta").textContent = e.message; }
   };
   $("dialogo-sposta").showModal();
 }
@@ -262,5 +262,5 @@ export async function svuotaCestino() {
 addEventListener("pagehide", svuotaCestino);
 document.addEventListener("visibilitychange", () => { if (document.hidden) svuotaCestino(); else if (testi && sessione.io) aggiornaRaccolta(); });
 
-// se una cartella è stata eliminata i suoi testi ne sono usciti: lo sa il server
-document.addEventListener("cartelle", () => (testi?.some((t) => t.progetto_id && !nomeCartella(t.progetto_id)) ? aggiornaRaccolta() : disegna()));
+// se un progetto è stato eliminato i suoi testi ne sono usciti: lo sa il server
+document.addEventListener("progetti", () => (testi?.some((t) => t.progetto_id && !nomeProgetto(t.progetto_id)) ? aggiornaRaccolta() : disegna()));

@@ -3,7 +3,7 @@
 Servizio web di **sola trascrizione in differita**, ospitato su un server di casa. Si accede su invito,
 si caricano uno o più file audio (o si registra dal microfono del browser), i file entrano in una coda, un
 worker li trascrive **in locale** con Whisper e i testi finiti entrano in una raccolta personale: lì si
-leggono, si correggono, si ordinano in cartelle e si scaricano.
+leggono, si correggono, si ordinano in progetti e si scaricano.
 
 **Audio e testo non vanno mai a servizi di trascrizione o di AI di terzi.** L'audio viene cancellato appena
 la trascrizione è finita; il testo dopo un numero di giorni configurabile (7 di default), a meno che non lo
@@ -38,7 +38,7 @@ Browser ─HTTPS─> Cloudflare Tunnel ─> web (FastAPI) ──> PostgreSQL <�
   ffmpeg, lo trascrive con il VAD attivo e salva un checkpoint ogni pochi secondi: dopo un riavvio
   riprende da dove era. Lavora a blocchi di 10 minuti tagliati nelle pause, quindi la RAM non cresce con la
   durata del file. Ogni ora cancella i dati scaduti e gli eventuali file audio rimasti.
-- **db**: PostgreSQL 17 con utenti, sessioni, inviti, cartelle con il loro glossario (tabella `progetti`), job
+- **db**: PostgreSQL 17 con utenti, sessioni, inviti, progetti con il loro glossario, job
   e testi. Le migrazioni in `trascrivo/migrazioni/` si applicano da sole all'avvio.
 - Nessuna porta è aperta sull'host: si arriva al servizio solo dal tunnel di Cloudflare.
 
@@ -114,10 +114,10 @@ che userà davvero il worker aggiungi `--secondi 600`: è la durata di un blocco
 ## Uso
 
 - **Trascrivere**: trascina o scegli uno o più file (opus/ogg, mp3, wav, m4a, webm), oppure registra dal
-  microfono, con pausa e indicatore di livello. Scegli lingua e cartella: il glossario della cartella aiuta
+  microfono, con pausa e indicatore di livello. Scegli lingua e progetto: il glossario del progetto aiuta
   Whisper con i termini tecnici. Nella coda vedi la tua posizione e, durante il lavoro, il testo che cresce.
 - **Raccolta**: tutti i testi finiti, con data, durata, parole, dimensione e scadenza. Si cercano nel titolo
-  e nel contenuto, si ordinano e si filtrano per cartella. Se ne possono scegliere più di uno da spostare,
+  e nel contenuto, si ordinano e si filtrano per progetto. Se ne possono scegliere più di uno da spostare,
   conservare, eliminare o scaricare in uno `.zip`. Anche i `.txt` che hai già si possono importare.
 - **Lettura**: titolo modificabile, tempi nel margine, ricerca, copia, correzione del testo e download in
   `.txt` (con o senza tempi), `.docx`, `.srt` e `.vtt`.
@@ -127,7 +127,7 @@ che userà davvero il worker aggiungi `--secondi 600`: è la durata di un blocco
   browser. Serve che la pagina resti aperta. Sul telefono la pagina si può installare come un'app.
 - **Admin** (voce *Amministrazione* del menu): crea link di invito monouso (da mandare alla persona: il
   servizio non invia email), disattiva utenti, imposta limiti per utente, vede la coda di tutti con i soli
-  metadati, cambia le priorità, annulla i job. L'admin **non vede titoli, testi e cartelle** degli altri.
+  metadati, cambia le priorità, annulla i job. L'admin **non vede titoli, testi e progetti** degli altri.
 
 ## Sicurezza e privacy
 
@@ -138,7 +138,7 @@ che userà davvero il worker aggiungi `--secondi 600`: è la durata di un blocco
   alla volta: molti accessi insieme aspettano, senza riempire la memoria.
 - Una richiesta oltre 64 KB si ferma subito. Audio, `.txt` e correzioni hanno limiti loro e si leggono solo
   dopo aver controllato chi li manda.
-- Ogni richiesta su job, testi o cartelle di un altro utente risponde 404, anche con ID inventati. In una
+- Ogni richiesta su job, testi o progetti di un altro utente risponde 404, anche con ID inventati. In una
   selezione mista si lavora solo sui testi propri (verificato dai test).
 - Titoli e parole cercate non passano mai negli indirizzi delle richieste; il contenuto dei file importati
   si mostra come testo e non viene mai interpretato.
@@ -170,7 +170,7 @@ ruff check trascrivo tests strumenti
 
 I test usano un PostgreSQL vero (database temporaneo creato e distrutto) e un Whisper finto. Coprono:
 priorità della coda, annullamento da admin, isolamento tra utenti (anche nelle selezioni di più testi), CSRF,
-raccolta (cartelle, importazione, ricerca, conservazione, zip), correzione del testo, formati da scaricare,
+raccolta (progetti, importazione, ricerca, conservazione, zip), correzione del testo, formati da scaricare,
 ripresa dopo un riavvio, cancellazione dell'audio, pulizia dei dati scaduti, log senza testo, rate limiting,
 inviti, permessi admin, intestazioni.
 
@@ -179,12 +179,12 @@ inviti, permessi admin, intestazioni.
 | | Stato |
 |---|---|
 | Rimozione di riassunti, chat, Wikipedia, provider cloud, tempo reale, audio di sistema | ✅ fatto |
-| PostgreSQL: utenti, cartelle, job, testi, checkpoint | ✅ fatto |
+| PostgreSQL: utenti, progetti, job, testi, checkpoint | ✅ fatto |
 | Coda con priorità admin, un worker, ripresa dopo un riavvio | ✅ fatto |
 | Upload con controllo del contenuto, registrazione dal microfono, glossario | ✅ fatto |
 | Login, sessioni, CSRF, rate limiting, intestazioni di sicurezza | ✅ fatto |
 | Inviti, pannello admin, limiti per utente, cambio password | ✅ fatto |
-| Raccolta dei testi: cartelle, conservazione, importazione di `.txt`, ricerca, operazioni su più testi | ✅ fatto |
+| Raccolta dei testi: progetti, conservazione, importazione di `.txt`, ricerca, operazioni su più testi | ✅ fatto |
 | Lettura e correzione del testo, download in `.txt`, `.docx`, `.srt`, `.vtt` | ✅ fatto |
 | Grafica nuova, caricamento di più file, pausa, testo in diretta, avvisi a fine lavoro | ✅ fatto |
 | Cancellazione dell'audio, scadenza del testo, pulizia automatica, log senza contenuti | ✅ fatto |

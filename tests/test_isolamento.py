@@ -82,7 +82,7 @@ def test_admin_vede_metadati_ma_non_il_testo(utenti, job_completato_di_anna):
     metadati = utenti["admin"].get(f"/api/job/{job}").json()
     assert metadati["stato"] == "completato" and metadati["titolo"] is None      # il titolo dice già di cosa si parla
     nella_coda = utenti["admin"].get("/api/admin/coda").json()[0]
-    assert "titolo" not in nella_coda and "progetto" not in nella_coda | metadati       # né il nome della cartella
+    assert "titolo" not in nella_coda and "progetto" not in nella_coda | metadati       # né il nome del progetto
     assert utenti["admin"].get(f"/api/job/{job}/testo").status_code == 404
     assert utenti["admin"].delete(f"/api/job/{job}").status_code == 404
 
@@ -111,8 +111,8 @@ def test_selezione_mista_tocca_solo_i_propri(utenti, job_completato_di_anna, chi
     assert stato_di(anna) == prima
 
 
-def test_cartella_di_un_altro(utenti, job_completato_di_anna):
-    """Non si mettono testi, propri o altrui, nella cartella di un altro, e nemmeno se ne importano."""
+def test_progetto_di_un_altro(utenti, job_completato_di_anna):
+    """Non si mettono testi, propri o altrui, nel progetto di un altro, e nemmeno se ne importano."""
     anna, bruno = utenti["anna"], utenti["bruno"]
     di_anna = anna.post("/api/progetti", json={"nome": "Di Anna"}).json()["id"]
     di_bruno = bruno.post("/api/progetti", json={"nome": "Di Bruno"}).json()["id"]

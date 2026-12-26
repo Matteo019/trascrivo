@@ -3,7 +3,7 @@
 import { $, api, chiedi, messaggio, sessione } from "./comune.js";
 import { lasciaIngresso, mostraIngresso } from "./accesso.js";
 import { apriAdmin, chiudiAdmin } from "./admin.js";
-import { caricaCartelle } from "./cartelle.js";
+import { caricaProgetti } from "./progetti.js";
 import { menoMovimento } from "./onde.js";
 import { aggiornaCoda } from "./coda.js";
 import { apriLettura, chiudiLettura, correzioniAperte } from "./lettura.js";
@@ -78,7 +78,7 @@ async function entra() {
   for (const g of document.querySelectorAll(".giorni")) g.textContent = conservazione_giorni;
   $("limiti").textContent = (matchMedia("(pointer: fine)").matches ? "Puoi anche trascinarli qui. " : "") +
     `File opus, ogg, mp3, wav, m4a e webm, fino a ${l.max_mb} MB e ${l.max_minuti} minuti l'uno, ${l.max_job_giorno} al giorno.`;
-  await caricaCartelle();
+  await caricaProgetti();
   if (location.hash.startsWith("#invito=")) history.replaceState(null, "", "/");       // il token non resta nell'indirizzo
   await vai();
   lasciaIngresso();

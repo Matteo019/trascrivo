@@ -17,7 +17,7 @@ PRIORITA_ADMIN = 10
 PRIORITA_UTENTE = 0
 
 # metadati di un job, visibili anche all'admin: mai il testo (colonne testo e segmenti), il titolo, che spesso
-# è il nome del file, o il nome della cartella: dicono già di cosa si parla. Quelli li legge solo il proprietario.
+# è il nome del file, o il nome del progetto: dicono già di cosa si parla. Quelli li legge solo il proprietario.
 _CAMPI_JOB = ("j.id, j.proprietario_id, j.progetto_id, j.stato, j.priorita, j.lingua, j.modello, j.durata_s, "
               "j.avanzamento_s, j.errore, j.creato_il, j.iniziato_il, j.finito_il, j.testo_scade_il, j.importato")
 
@@ -78,7 +78,7 @@ def chiudi_altre_sessioni(pool: ConnectionPool, utente_id: int, id_hash: str):
         c.execute("DELETE FROM sessioni WHERE utente_id = %s AND id <> %s", (utente_id, id_hash))
 
 
-# --- progetti (nella pagina si chiamano cartelle) ---------------------------
+# --- progetti ---------------------------
 
 def progetti_di(pool: ConnectionPool, utente: dict) -> list[dict]:
     with pool.connection() as c:
@@ -100,13 +100,13 @@ def aggiorna_progetto(pool: ConnectionPool, utente: dict, progetto_id: int, nome
 
 
 def elimina_progetto(pool: ConnectionPool, utente: dict, progetto_id: int) -> bool:
-    """I testi dentro restano, senza cartella (ON DELETE SET NULL)."""
+    """I testi dentro restano, senza progetto (ON DELETE SET NULL)."""
     with pool.connection() as c:
         return c.execute("DELETE FROM progetti WHERE id = %s AND proprietario_id = %s",
                          (progetto_id, utente["id"])).rowcount == 1
 
 
-def _cartella_sua(c, utente: dict, progetto_id: int | None) -> bool:
+def _progetto_suo(c, utente: dict, progetto_id: int | None) -> bool:
     return progetto_id is None or c.execute("SELECT 1 FROM progetti WHERE id = %s AND proprietario_id = %s",
                                             (progetto_id, utente["id"])).fetchone() is not None
 
@@ -128,7 +128,7 @@ def crea_job(pool: ConnectionPool, utente: dict, job_id: UUID, progetto_id: int 
     """
     priorita = PRIORITA_ADMIN if _admin(utente) else PRIORITA_UTENTE
     with pool.connection() as c, c.transaction():
-        if not _cartella_sua(c, utente, progetto_id):
+        if not _progetto_suo(c, utente, progetto_id):
             return None
         riga = c.execute("INSERT INTO job (id, proprietario_id, progetto_id, priorita, lingua, modello, durata_s, "
                          "titolo) VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
@@ -250,9 +250,9 @@ def testi_di(pool: ConnectionPool, utente: dict) -> list[dict]:
 
 def importa_testo(pool: ConnectionPool, utente: dict, progetto_id: int | None, titolo: str, testo: str,
                   giorni_conservazione: int) -> dict | None:
-    """Un testo già pronto entra nella raccolta senza passare dalla coda. None se la cartella non è dell'utente."""
+    """Un testo già pronto entra nella raccolta senza passare dalla coda. None se il progetto non è dell'utente."""
     with pool.connection() as c, c.transaction():
-        if not _cartella_sua(c, utente, progetto_id):
+        if not _progetto_suo(c, utente, progetto_id):
             return None
         return c.execute("INSERT INTO job AS j (proprietario_id, progetto_id, stato, importato, lingua, modello, "
                          "titolo, testo, finito_il, testo_scade_il) VALUES (%s, %s, 'completato', TRUE, '', '', %s, "
@@ -291,9 +291,9 @@ def _parole_intere(pezzo: str, tagliato_prima: bool) -> str:
 
 
 def sposta_testi(pool: ConnectionPool, utente: dict, ids: list, progetto_id: int | None) -> list[dict]:
-    """In un'altra cartella dell'utente, o fuori da tutte (None)."""
+    """In un altro progetto dell'utente, o fuori da tutti (None)."""
     with pool.connection() as c, c.transaction():
-        if not _cartella_sua(c, utente, progetto_id):
+        if not _progetto_suo(c, utente, progetto_id):
             return []
         return c.execute(f"UPDATE job SET progetto_id = %s WHERE {_MIEI} RETURNING id",
                          (progetto_id, _uuid_validi(ids), utente["id"])).fetchall()
@@ -481,7 +481,7 @@ def aggiorna_utente(pool: ConnectionPool, admin: dict, utente_id: int, attivo: b
 
 
 def coda_admin(pool: ConnectionPool) -> list[dict]:
-    """Job attivi e delle ultime 24 ore di tutti gli utenti: solo metadati, mai titoli, testi o cartelle."""
+    """Job attivi e delle ultime 24 ore di tutti gli utenti: solo metadati, mai titoli, testi o progetti."""
     with pool.connection() as c:
         return c.execute(
             f"SELECT {_CAMPI_JOB}, u.email AS proprietario FROM job j JOIN utenti u ON u.id = j.proprietario_id "

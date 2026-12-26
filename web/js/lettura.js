@@ -1,8 +1,8 @@
-// Lettura di un testo: tempi nel margine, ricerca, copia, correzione, cartella, scadenza.
+// Lettura di un testo: tempi nel margine, ricerca, copia, correzione, progetto, scadenza.
 // Mentre il worker lavora la pagina si allunga da sola con le righe già salvate.
 
 import { $, api, attivo, chiedi, data, el, giorniRimasti, giorno, icona, messaggio, minuti, orario, parole, percento, semplice, sessione } from "./comune.js";
-import { riempi } from "./cartelle.js";
+import { riempi } from "./progetti.js";
 import { annulla } from "./coda.js";
 import { creaOnde } from "./onde.js";
 import { aggiornaRaccolta, conserva, elimina, mettiIn } from "./raccolta.js";
@@ -82,9 +82,9 @@ function scriviTestata() {
   if (fatto) scriviCustodia();
 }
 
-// cartella e scadenza
+// progetto e scadenza
 function scriviCustodia() {
-  riempi($("cartella-testo"), job.progetto_id ?? "");
+  riempi($("progetto-testo"), job.progetto_id ?? "");
   const giorni = sessione.io.conservazione_giorni, rimasti = job.testo_scade_il && giorniRimasti(job.testo_scade_il);
   $("scadenza").textContent = !rimasti ? "Conservato: resta finché non lo elimini tu."
     : `Si cancella da solo ${giorno(job.testo_scade_il)}, tra ${rimasti.giorni > 1 ? `${rimasti.giorni} giorni` : "meno di un giorno"}.`;
@@ -288,7 +288,7 @@ $("testo").addEventListener("keydown", (e) => {
   }
 });
 
-// --- titolo, cartella, scadenza, eliminazione ----------------------------------------------------------
+// --- titolo, progetto, scadenza, eliminazione ----------------------------------------------------------
 
 $("titolo").contentEditable = SOLO_TESTO;
 $("titolo").addEventListener("keydown", (e) => {
@@ -307,7 +307,7 @@ $("titolo").addEventListener("blur", async () => {
   scriviTestata();
 });
 
-$("cartella-testo").addEventListener("change", async (e) => { await mettiIn([job], Number(e.target.value) || null); scriviTestata(); });
+$("progetto-testo").addEventListener("change", async (e) => { await mettiIn([job], Number(e.target.value) || null); scriviTestata(); });
 $("conserva").addEventListener("click", async () => { await conserva([job], Boolean(job.testo_scade_il)); scriviTestata(); });
 $("prolunga").addEventListener("click", async () => { await conserva([job], false); scriviTestata(); });
 $("elimina").addEventListener("click", async () => { if (await elimina([job])) location.hash = ""; });

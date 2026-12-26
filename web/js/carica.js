@@ -3,8 +3,8 @@
 
 import { $, el, icona, messaggio, orario, sessione, testiInTutto } from "./comune.js";
 import { creaOnde } from "./onde.js";
-import { colore } from "./cartelle.js";
-import { aggiornaRaccolta, cartellaMostrata } from "./raccolta.js";
+import { colore } from "./progetti.js";
+import { aggiornaRaccolta, progettoMostrato } from "./raccolta.js";
 
 const QUIETE = 0.35;           // le onde quando non succede niente
 const onde = creaOnde($("livello"));
@@ -28,7 +28,7 @@ function titoloScritto() {
 export function accoda(file, titolo) {
   const testo = file.type === "text/plain" || /\.txt$/i.test(file.name);
   const v = { file, titolo, testo, stato: "attesa", registrazione: file.name === "",
-    cartella: testo ? cartellaMostrata() : Number($("cartella").value) || null, lingua: document.querySelector("[name=lingua]:checked").value };
+    progetto: testo ? progettoMostrato() : Number($("progetto").value) || null, lingua: document.querySelector("[name=lingua]:checked").value };
   const limiti = sessione.io?.limiti, massimo = testo ? limiti?.max_mb_testo : limiti?.max_mb;     // a sessione scaduta controlla il server
   if (!testo && !v.registrazione && !file.type.startsWith("audio/") && !AUDIO.test(file.name)) {
     rifiuta(v, "Non è un audio né un .txt. Vanno bene opus, ogg, mp3, wav, m4a, webm e txt.");
@@ -57,7 +57,7 @@ export function prossimo() {
 
 function invia(v) {
   const parametri = new URLSearchParams(v.testo ? {} : { lingua: v.lingua });
-  if (v.cartella) parametri.set("progetto", v.cartella);
+  if (v.progetto) parametri.set("progetto", v.progetto);
   const xhr = new XMLHttpRequest();               // fetch non dice quanto ha già mandato
   xhr.open("POST", `/api/${v.testo ? "testi" : "job"}?${parametri}`);
   xhr.setRequestHeader("X-CSRF", sessione.io.csrf);
@@ -112,7 +112,7 @@ function disegna(v) {
     v.barra = el("i");
     v.dettagli = el("p", { class: "dettagli" });
     v.azioni = el("div", { class: "azioni" });
-    v.riga = el("li", { class: colore(v.cartella) },
+    v.riga = el("li", { class: colore(v.progetto) },
       el("div", { class: "corpo" }, el("span", { class: "titolo" }, v.titolo), v.dettagli),
       el("span", { class: "durata" }), v.azioni, el("div", { class: "avanzamento" }, v.barra));
     $("caricamenti").append(v.riga);
