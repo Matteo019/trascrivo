@@ -16,12 +16,6 @@ export const caricamentiAperti = () => coda.some((v) => !v.definitivo);
 
 const titoloDaNome = (nome) => nome.replace(/\.[^.]{1,5}$/, "").replace(/[_\s]+/g, " ").trim();
 
-function titoloScritto() {
-  const titolo = $("titolo-nuovo").value.trim();
-  $("titolo-nuovo").value = "";
-  return titolo;
-}
-
 export function accoda(file, titolo) {
   const v = { file, titolo, stato: "attesa", registrazione: file.name === "",
     progetto: Number($("progetto").value) || null, lingua: document.querySelector("[name=lingua]:checked").value };
@@ -38,8 +32,7 @@ export function accoda(file, titolo) {
 }
 
 function accodaFile(file) {
-  const scritto = file.length === 1 ? titoloScritto() : "";
-  for (const f of file) accoda(f, scritto || titoloDaNome(f.name));
+  for (const f of file) accoda(f, titoloDaNome(f.name));
 }
 
 function rifiuta(v, errore) { Object.assign(v, { stato: "errore", errore, definitivo: !v.registrazione }); }
@@ -202,7 +195,7 @@ async function registra() {
     $("stato-registra").textContent = "";
     if (!pezzi.length) return;
     const quando = new Date().toLocaleString("it-IT", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
-    accoda(new File(pezzi, "", { type: tipo.split(";")[0] }), titoloScritto() || `Registrazione del ${quando}`);
+    accoda(new File(pezzi, "", { type: tipo.split(";")[0] }), `Registrazione del ${quando}`);
   };
   registratore.start(10000);                       // un pezzo ogni 10 s: niente picchi di memoria
   registrazione.orologio = setInterval(batti, 250);

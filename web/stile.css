@@ -174,10 +174,10 @@ input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: var(-
 .stato-registra { margin-top: 14px; font-weight: 600; }
 .stato-registra:empty { display: none; }
 .avvio .onde { width: 100%; margin: 10px 0 14px; }
-.comandi { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 14px; width: 100%; text-align: left; }
+.comandi { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; width: 100%; text-align: left; }
 .comandi label, .interruttore legend { font-size: 14px; font-weight: 600; }
 .comandi > label > :is(input, select) { display: block; width: 100%; margin-top: 6px; font-size: 16px; font-weight: 400; }
-.comandi label:has(+ [hidden]) { grid-column: span 2; }
+.comandi > label { flex: 0 1 280px; }
 .interruttore { display: flex; min-width: 0; border: 0; position: relative; margin-top: 28px; padding: 3px; height: 44px; border-radius: 999px; background: var(--superficie-2); }
 .interruttore legend { position: absolute; top: -28px; left: 0; padding: 0; }
 .interruttore label { position: relative; cursor: pointer; }
@@ -416,8 +416,7 @@ form.in-riga label { flex: 1; margin-top: 0; }
   [data-vista="vista-lettura"] .schede { display: none; }      /* si legge a tutto schermo: indietro è in alto */
   .vista { padding-block: 14px; }
   .elenco h1 { font-size: 26px; }
-  .comandi { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .interruttore:not(.tasti) { grid-column: 1 / -1; }
+  .comandi > label, .interruttore:not(.tasti) { flex: 1 0 100%; }
   .interruttore label, .tasti button { flex: 1; }
   .tasti { flex: 1 0 100%; }
   .sezione-testa .cerca { flex: 1 0 100%; }

@@ -113,7 +113,7 @@ che userà davvero il worker aggiungi `--secondi 600`: è la durata di un blocco
 ## Uso
 
 - **Trascrivere**: trascina o scegli uno o più file (opus/ogg, mp3, wav, m4a, webm), oppure registra dal
-  microfono, con pausa e indicatore di livello. Scegli lingua e progetto: il glossario del progetto aiuta
+  microfono, con pausa e indicatore di livello. Scegli lingua e progetto (il titolo è il nome del file, si cambia dopo aprendo il testo): il glossario del progetto aiuta
   Whisper con i termini tecnici. Nella coda vedi la tua posizione e, durante il lavoro, il testo che cresce.
 - **Raccolta**: tutti i testi finiti, con data, durata, parole, dimensione e scadenza. Si cercano nel titolo
   e nel contenuto, si ordinano e si filtrano per progetto. Se ne possono scegliere più di uno da spostare,
