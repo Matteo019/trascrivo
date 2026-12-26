@@ -579,8 +579,9 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
             h["Cache-Control"] = "public, max-age=31536000, immutable"
         else:
             # prima di usare la copia che ha, il browser chiede se il file è cambiato (ETag, di solito risponde 304):
-            # dopo un deploy arrivano subito i file nuovi, anche passando dalla cache di Cloudflare
-            h["Cache-Control"] = "no-cache"
+            # dopo un deploy arrivano subito i file nuovi. Senza «private» Cloudflare lo riscrive in «tienili 4 ore»,
+            # e nel browser si mescolerebbero moduli vecchi e nuovi
+            h["Cache-Control"] = "private, no-cache"
         h["Content-Security-Policy"] = CSP
         h["X-Content-Type-Options"] = "nosniff"
         h["X-Frame-Options"] = "DENY"
