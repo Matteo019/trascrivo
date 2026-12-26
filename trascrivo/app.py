@@ -18,7 +18,7 @@ from psycopg.errors import UniqueViolation
 from psycopg_pool import ConnectionPool
 from starlette.requests import ClientDisconnect
 
-from . import audio, formati, pipeline, repo, sicurezza
+from . import audio, formati, orari, pipeline, repo, sicurezza
 from .config import LINGUE, Config
 from .worker import elimina_audio, file_job
 
@@ -144,7 +144,18 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
             raise HTTPException(400, "Password troppo lunga.")
         return password
 
-    @app.post("/api/accesso", dependencies=[Depends(stessa_origine)])
+    def accessi_aperti(request: Request):
+        """Di notte non si entra, nemmeno con la password giusta. Si controlla prima di ogni altro lavoro."""
+        stato = orari.stato(cfg.accessi_chiusi)
+        if not stato["aperti"]:
+            log.warning("accesso di notte rifiutato da %s", ip_cliente(request))
+            raise HTTPException(403, f"Di notte gli accessi sono chiusi. Riaprono alle {stato['riapre']}.")
+
+    @app.get("/api/accessi")
+    def accessi():
+        return orari.stato(cfg.accessi_chiusi)
+
+    @app.post("/api/accesso", dependencies=[Depends(stessa_origine), Depends(accessi_aperti)])
     def accesso(request: Request, response: Response, dati: dict = Body(...)):
         email, password = str(dati.get("email", ""))[:320], str(dati.get("password", ""))[:256]
         chiave_ip, chiave_email = controlla_tentativi(request, email)
@@ -188,7 +199,7 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
             raise HTTPException(404, "Invito non valido, già usato o scaduto.")
         return {"email": invito["email"]}
 
-    @app.post("/api/invito/{token}", dependencies=[Depends(stessa_origine)])
+    @app.post("/api/invito/{token}", dependencies=[Depends(stessa_origine), Depends(accessi_aperti)])
     def accetta_invito(token: str, response: Response, dati: dict = Body(...)):
         leggi_invito(token)                    # l'hash della password è pesante: niente lavoro per inviti inventati
         nome = str(dati.get("nome", "")).strip()[:100]

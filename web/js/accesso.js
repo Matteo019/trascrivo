@@ -1,68 +1,84 @@
-// Accesso e invito: il modulo è l'etichetta della cassetta. I rocchetti accelerano mentre il server risponde e si
-// inceppano se la password è sbagliata.
+// Accesso e invito: due moduli nello stesso posto.
 
 import { $, api } from "./comune.js";
-import { creaCassetta } from "./cassetta.js";
 
-const cassetta = creaCassetta($("cassetta-ingresso"));
-const errore = $("errore-ingresso");
-let fermati = false;                          // rocchetti fermati con il tasto pausa
+const errore = $("errore-ingresso"), moduli = [$("form-accesso"), $("form-invito")];
 let token = null;                             // invito aperto dal link
 let riuscito = () => {};
 
-const aRiposo = () => (fermati ? 0 : 1);
+// Di notte gli accessi possono essere chiusi: lo decide il server, qui si mostra solo quanto manca
+let sveglia = 0;
+async function guardaOrario() {
+  clearTimeout(sveglia);
+  let s;
+  try { s = await api("GET", "/api/accessi"); } catch { return; }       // nel dubbio il modulo resta: tanto risponde il server
+  $("soglia-chiusa").hidden = s.aperti;
+  $("soglia-aperta").hidden = !s.aperti;
+  if (s.aperti) return;
+  const ore = Math.floor(s.mancano_s / 3600), minuti = Math.ceil((s.mancano_s % 3600) / 60);
+  const quante = [ore && (ore === 1 ? "1 ora" : `${ore} ore`), minuti && (minuti === 1 ? "1 minuto" : `${minuti} minuti`)].filter(Boolean);
+  $("riapre").textContent = s.riapre;
+  $("mancano").textContent = `Tra ${quante.join(" e ")}.`;
+  $("notte-passata").style.width = `${100 * (1 - s.mancano_s / s.durata_s)}%`;
+  sveglia = setTimeout(guardaOrario, Math.min(60, s.mancano_s + 1) * 1000);
+}
+
+function pulisci() {
+  errore.textContent = "";
+  for (const m of moduli) m.classList.remove("rifiutato");
+}
 
 // `entrato` si chiama quando la sessione è aperta
 export async function mostraIngresso(entrato, invito = null) {
   riuscito = entrato;
   token = invito;
-  errore.textContent = "";
+  pulisci();
+  let nota = "Si entra solo su invito.";
   if (token) {
     try {
       const { email } = await api("GET", `/api/invito/${encodeURIComponent(token)}`);
-      $("nota-ingresso").textContent = `Invito per ${email}. Scegli una password e il tuo account è pronto.`;
+      nota = `Invito per ${email}. Scegli una password e il tuo account è pronto.`;
     } catch (e) {
       errore.textContent = e.message;
       token = null;
     }
   }
   const conInvito = Boolean(token);
-  $("form-accesso").hidden = $("tasto-accesso").hidden = conInvito;
-  $("form-invito").hidden = $("tasto-invito").hidden = !conInvito;
-  cassetta.lato(conInvito ? "B" : "A");
-  cassetta.gira(aRiposo());
+  $("titolo-ingresso").textContent = conInvito ? "Crea il tuo account" : "Accedi";
+  $("nota-ingresso").textContent = nota;
+  $("form-accesso").hidden = conInvito;
+  $("form-invito").hidden = !conInvito;
+  guardaOrario();
 }
 
 export function lasciaIngresso() {
-  cassetta.gira(0);
-  errore.textContent = "";
-  $("form-accesso").reset();
-  $("form-invito").reset();
+  clearTimeout(sveglia);
+  pulisci();
+  for (const m of moduli) m.reset();
 }
 
-async function prova(tasto, richiesta) {
+async function prova(modulo, richiesta) {
+  const tasto = modulo.querySelector("[type=submit]");
   if (tasto.hasAttribute("aria-busy")) return;
   tasto.setAttribute("aria-busy", "true");
-  errore.textContent = "";
-  cassetta.gira(8);
-  const scatto = new Promise((r) => setTimeout(r, 450));      // il tempo di vedere il nastro partire
+  pulisci();
   try {
     await richiesta();
-    await scatto;
     riuscito();
   } catch (e) {
-    await scatto;
-    cassetta.inceppa(aRiposo());
     errore.textContent = e.message;
+    modulo.classList.add("rifiutato");
+    guardaOrario();                           // può essere passata la mezzanotte con la pagina aperta
   } finally {
     tasto.removeAttribute("aria-busy");
   }
 }
+for (const m of moduli) m.addEventListener("input", () => m.classList.remove("rifiutato"));
 
 $("form-accesso").addEventListener("submit", (ev) => {
   ev.preventDefault();
   const f = new FormData(ev.target);
-  prova($("tasto-accesso"), async () => {
+  prova(ev.target, async () => {
     try {
       await api("POST", "/api/accesso", { email: f.get("email"), password: f.get("password") });
     } catch (e) {
@@ -75,16 +91,10 @@ $("form-accesso").addEventListener("submit", (ev) => {
 $("form-invito").addEventListener("submit", (ev) => {
   ev.preventDefault();
   const f = new FormData(ev.target);
-  prova($("tasto-invito"), async () => {
+  prova(ev.target, async () => {
     if (f.get("password") !== f.get("ripeti")) throw new Error("Le due password sono diverse.");
     await api("POST", `/api/invito/${encodeURIComponent(token)}`, { nome: f.get("nome"), password: f.get("password") });
   });
-});
-
-$("ferma-rocchetti").addEventListener("click", (ev) => {
-  fermati = !fermati;
-  ev.currentTarget.setAttribute("aria-pressed", String(fermati));
-  cassetta.gira(aRiposo());
 });
 
 // --- campi password, anche nel cambio password ---------------------------------------
@@ -100,11 +110,12 @@ for (const bottone of document.querySelectorAll(".mostra")) {
   bottone.form.addEventListener("submit", () => cambia(false));     // così il gestore di password la riconosce
 }
 
-for (const [modulo, avviso] of [["form-accesso", "maiuscole-ingresso"], ["form-invito", "maiuscole-ingresso"], ["form-password", "maiuscole-password"]]) {
+for (const modulo of [...moduli, $("form-password")]) {
+  const avviso = modulo.querySelector("[role=status]");
   const guarda = (e) => {
     const attive = e.target.autocomplete?.endsWith("-password") && e.getModifierState?.("CapsLock");
-    $(avviso).textContent = attive ? "Il Bloc Maiusc è attivo." : "";
+    avviso.textContent = attive ? "Il Bloc Maiusc è attivo." : "";
   };
-  for (const evento of ["keydown", "keyup", "click"]) $(modulo).addEventListener(evento, guarda);
-  $(modulo).addEventListener("focusout", () => { $(avviso).textContent = ""; });
+  for (const evento of ["keydown", "keyup", "click"]) modulo.addEventListener(evento, guarda);
+  modulo.addEventListener("focusout", () => { avviso.textContent = ""; });
 }

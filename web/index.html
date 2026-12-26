@@ -70,51 +70,57 @@
   </svg>
 </template>
 
-<!-- accesso e invito: la stessa scena, lato A e lato B della cassetta -->
+<!-- accesso e invito -->
 <main id="vista-ingresso" class="ingresso" hidden>
-  <svg class="altoparlante" viewBox="0 0 520 520" aria-hidden="true" focusable="false"><path d="M192 22H329M90 56H431M56 90H465M56 124H465M22 158H499M22 192H499M22 226H499M22 260H499M22 294H499M22 328H499M22 362H499M56 396H465M56 430H465M90 464H431M192 498H329"/></svg>
-  <div class="insegna">
+  <header class="insegna-ingresso">
     <h1>Trascrivo</h1>
+    <p>Dalla voce al testo, in privato.</p>
+  </header>
+
+  <section class="soglia" id="soglia-chiusa" hidden>
+    <h2>Chiuso di notte</h2>
+    <p>Si può entrare di nuovo alle <b id="riapre"></b>.</p>
+    <div class="notte" aria-hidden="true"><i id="notte-passata"></i></div>
+    <p id="mancano" class="mancano"></p>
+  </section>
+
+  <section class="soglia" id="soglia-aperta">
+    <h2 id="titolo-ingresso">Accedi</h2>
     <p id="nota-ingresso">Si entra solo su invito.</p>
-  </div>
-  <div class="vano" aria-hidden="true"></div>
-  <div class="cassetta" id="cassetta-ingresso">
-    <form id="form-accesso" class="etichetta">
-      <div class="rigo">
+    <p id="errore-ingresso" class="rifiuto" role="alert"></p>
+
+    <form id="form-accesso">
+      <div class="campo">
         <label for="accesso-email">Email</label>
         <input id="accesso-email" type="email" name="email" autocomplete="username" autocapitalize="none" spellcheck="false" enterkeyhint="next" maxlength="320" required>
       </div>
-      <div class="rigo">
+      <div class="campo">
         <label for="accesso-password">Password</label>
         <input id="accesso-password" type="password" name="password" autocomplete="current-password" enterkeyhint="go" maxlength="256" required>
-        <button type="button" class="mostra" aria-label="Mostra la password" aria-pressed="false">Mostra</button>
+        <button type="button" class="mostra" aria-label="Mostra la password">Mostra</button>
       </div>
+      <button type="submit" class="bottone giallo">Accedi</button>
+      <p class="maiuscole" role="status"></p>
     </form>
-    <form id="form-invito" class="etichetta" hidden>
-      <div class="rigo">
+
+    <form id="form-invito" hidden>
+      <div class="campo">
         <label for="invito-nome">Nome</label>
         <input id="invito-nome" name="nome" autocomplete="name" enterkeyhint="next" maxlength="100">
       </div>
-      <div class="rigo">
-        <label for="invito-password">Password</label>
-        <input id="invito-password" type="password" name="password" autocomplete="new-password" placeholder="almeno 10 caratteri" minlength="10" maxlength="256" enterkeyhint="next" required>
-        <button type="button" class="mostra" aria-label="Mostra le password" aria-pressed="false">Mostra</button>
+      <div class="campo">
+        <label for="invito-password">Password, almeno 10 caratteri</label>
+        <input id="invito-password" type="password" name="password" autocomplete="new-password" minlength="10" maxlength="256" enterkeyhint="next" required>
+        <button type="button" class="mostra" aria-label="Mostra le password">Mostra</button>
       </div>
-      <div class="rigo">
-        <label for="invito-ripeti">Ripetila</label>
+      <div class="campo">
+        <label for="invito-ripeti">Ripeti la password</label>
         <input id="invito-ripeti" type="password" name="ripeti" autocomplete="new-password" minlength="10" maxlength="256" enterkeyhint="go" required>
       </div>
+      <button type="submit" class="bottone giallo">Crea account</button>
+      <p class="maiuscole" role="status"></p>
     </form>
-  </div>
-  <div class="messaggi">
-    <p id="errore-ingresso" class="cartellino" role="alert"></p>
-    <p id="maiuscole-ingresso" class="cartellino" role="status"></p>
-  </div>
-  <div class="tastiera">
-    <button type="submit" form="form-accesso" id="tasto-accesso" class="tasto giallo">Accedi</button>
-    <button type="submit" form="form-invito" id="tasto-invito" class="tasto giallo" hidden>Crea account</button>
-    <button type="button" id="ferma-rocchetti" class="tasto quadrato" aria-pressed="false" aria-label="Ferma i rocchetti" title="Ferma i rocchetti"><svg class="icona" aria-hidden="true"><use href="#i-pausa"/></svg></button>
-  </div>
+  </section>
 </main>
 
 <!-- applicazione: la piastra, i lavori in corso, lo scaffale con la raccolta -->

@@ -95,6 +95,7 @@ Tutte le impostazioni sono in [.env.example](.env.example). Le principali:
 | `LIMITE_MB` / `LIMITE_MINUTI` / `LIMITE_JOB_GIORNO` | 100 / 180 / 20 | limiti predefiniti per utente; l'admin può cambiarli per persona |
 | `LIMITE_TESTI_GIORNO` | 100 | file `.txt` importati al giorno da ogni utente (2 MB l'uno al massimo) |
 | `CONSERVAZIONE_GIORNI` | 7 | dopo quanti giorni si cancella un testo che l'utente non ha conservato |
+| `ACCESSI_CHIUSI` | vuoto | ore in cui non si può entrare, ora italiana: `0-9` = da mezzanotte alle 9. Chi è già collegato continua |
 | `COOKIE_SICURO` | 1 | **1 in produzione** (HTTPS); 0 solo per provare in locale su `http://` |
 | `WORKER_RAM` / `WORKER_CPU` | 4g / 3 | limiti del worker, per lasciare risorse agli altri servizi; con `small` bastano 2g |
 

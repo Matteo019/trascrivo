@@ -21,7 +21,7 @@ function mostra(nuova) {
   vista = nuova;
 }
 
-// dall'accesso alla piastra la cassetta è la stessa: si rimpicciolisce e va al suo posto
+// dall'accesso all'applicazione si passa con una dissolvenza
 function passaA(nuova) {
   if (!document.startViewTransition || menoMovimento.matches) mostra(nuova);
   else document.startViewTransition(() => mostra(nuova));

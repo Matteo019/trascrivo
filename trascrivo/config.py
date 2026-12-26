@@ -4,6 +4,7 @@ Si valida tutto all'avvio: un valore sbagliato ferma il servizio con un messaggi
 """
 
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -46,6 +47,17 @@ def _scelta(nome: str, predefinito: str, ammessi: tuple) -> str:
     return valore
 
 
+def _ore(nome: str) -> tuple[int, int] | None:
+    """Un intervallo di ore, come 0-9. Vuoto = nessuno."""
+    grezzo = _testo(nome, "")
+    if not grezzo:
+        return None
+    m = re.fullmatch(r"(\d{1,2})\s*-\s*(\d{1,2})", grezzo)
+    if not m or not (0 <= int(m[1]) <= 23 and 0 <= int(m[2]) <= 24) or int(m[1]) == int(m[2]) % 24:
+        raise ErroreConfigurazione(f"{nome} deve essere un intervallo di ore come 0-9, non «{grezzo}».")
+    return int(m[1]), int(m[2])
+
+
 @dataclass(frozen=True)
 class Config:
     database_url: str
@@ -68,6 +80,7 @@ class Config:
     ip_da_cloudflare: bool = False
     giorni_invito: int = 7
     max_testi_giorno: int = 100     # file .txt importati nella raccolta
+    accessi_chiusi: tuple[int, int] | None = None     # (dalle, alle), ora italiana: in mezzo non si entra
 
     @property
     def cartella_audio(self) -> Path:
@@ -102,4 +115,5 @@ def carica() -> Config:
         durata_sessione_ore=_intero("SESSIONE_ORE", 24 * 7, minimo=1),
         ip_da_cloudflare=_booleano("IP_DA_CLOUDFLARE", True),
         giorni_invito=_intero("INVITO_GIORNI", 7, minimo=1),
+        accessi_chiusi=_ore("ACCESSI_CHIUSI"),
     )
