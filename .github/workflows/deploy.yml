@@ -1,4 +1,5 @@
-# Test su GitHub, poi deploy sul server di casa con il runner self-hosted.
+# Test su GitHub, poi deploy sul server di casa con il runner self-hosted. Il deploy parte solo se nel
+# repository c'è la variabile DEPLOY_AUTOMATICO = 1: senza un runner registrato resterebbe in coda un giorno.
 # Parte SOLO con un push su main (o a mano), MAI dalle pull request: il repository è pubblico e
 # il runner esegue codice sul server.
 name: Test e deploy
@@ -10,10 +11,6 @@ on:
 
 permissions:
   contents: read
-
-concurrency:
-  group: deploy
-  cancel-in-progress: false
 
 jobs:
   test:
@@ -43,7 +40,10 @@ jobs:
   deploy:
     needs: test
     runs-on: self-hosted
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && vars.DEPLOY_AUTOMATICO == '1'
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
     env:
       # variabile facoltativa del repository; senza, il .env è ~/trascrivo/.env sul server
       # (i segreti restano lì: fuori da GitHub e fuori dalla cartella di lavoro del runner)
