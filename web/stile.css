@@ -22,6 +22,7 @@
   --macchia-1: rgba(42, 134, 39, .13); --macchia-2: rgba(47, 111, 176, .10); --macchia-3: rgba(232, 164, 60, .09);
   --velo: rgba(22, 31, 25, .45);
   --striscia: var(--verde);
+  --molla: cubic-bezier(.34, 1.4, .5, 1);           /* arriva un filo oltre e torna */
   --bordo: max(24px, calc((100vw - 1100px) / 2));
 }
 :root[data-theme="dark"] {
@@ -112,7 +113,9 @@ input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: var(-
 .schede { position: relative; z-index: 9; grid-area: 1 / 1; place-self: center; display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--superficie-2); }
 .schede a { position: relative; display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 16px; border-radius: 999px; color: var(--scritta-2); font-size: 15px; font-weight: 600; text-decoration: none; white-space: nowrap; }
 .schede a:hover { color: var(--scritta); }
-.schede [aria-current] { background: var(--superficie); color: var(--verde-scritto); box-shadow: 0 1px 4px rgba(0, 0, 0, .16); }
+.schede [aria-current] { color: var(--verde-scritto); }
+.schede a { z-index: 1; transition: color .2s; }
+.cursore { position: absolute; left: 0; top: 0; border-radius: 999px; background: var(--superficie); box-shadow: 0 1px 4px rgba(0, 0, 0, .16); transition: transform .42s var(--molla), width .42s var(--molla); }
 .schede .icona { width: 18px; height: 18px; }
 .schede b { min-width: 20px; padding: 0 6px; border-radius: 10px; background: var(--verde); color: var(--su-verde); font-size: 13px; line-height: 20px; text-align: center; }
 
@@ -411,7 +414,7 @@ form.in-riga label { flex: 1; margin-top: 0; }
   .schede { grid-area: 3 / 1; place-self: stretch; margin: 0; gap: 0; padding: 4px 6px calc(4px + env(safe-area-inset-bottom)); border-radius: 0; border-top: 1px solid var(--linea); background: var(--superficie); }
   .schede a { flex: 1; flex-direction: column; justify-content: center; gap: 1px; height: 54px; padding: 0; border-radius: 14px; font-size: 13px; }
   .schede .icona { width: 22px; height: 22px; }
-  .schede [aria-current] { background: var(--verde-tenue); box-shadow: none; }
+  .cursore { border-radius: 14px; background: var(--verde-tenue); box-shadow: none; }
   .schede b { position: absolute; top: 3px; left: calc(50% + 8px); min-width: 18px; padding: 0 5px; line-height: 18px; font-size: 12px; }
   [data-vista="vista-lettura"] .schede { display: none; }      /* si legge a tutto schermo: indietro è in alto */
   .vista { padding-block: 14px; }
@@ -485,6 +488,67 @@ form.in-riga label { flex: 1; margin-top: 0; }
   .testata, .schede, .avvio .onde, .lettura #dettagli { display: none; }
 }
 
+/* --- animazioni ---------------------------------------------------------------------------------
+   Sezioni, elenchi e pagine si muovono da js/moto.js */
+
+/* tasti: si schiacciano, e il disegno fa il gesto di quello che succede */
+.tondo, .sorgente, .utente, .menu button, .schede .icona, .conserva { transition: transform .22s var(--molla), background .16s, box-shadow .25s; }
+:is(.tondo, .conserva, .utente, .sorgente, .menu button):active { transform: scale(.93); }
+.bottone { transition: background .16s, border-color .16s, transform .22s var(--molla); }
+.bottone:active { transform: scale(.95); }
+.schede [aria-current] .icona { transform: scale(1.12); }
+.testina .icona { transition: transform .3s var(--molla); }
+.sorgente:hover .testina .icona { transform: scale(1.18); }
+#scegli:hover .testina .icona { transform: translateY(-3px); }
+@media (hover: hover) {
+  :is(.bottone, .tondo):hover .icona { animation: guizzo .4s var(--molla); }
+  .pagine .bottone:first-child:hover .icona, #indietro:hover .icona { animation-name: a-sinistra; }
+  .pagine .bottone:last-child:hover .icona { animation-name: a-destra; }
+  [data-azione="scarica"]:hover .icona { animation-name: giu; }
+  [data-azione="elimina"]:hover .icona, #elimina:hover .icona { animation-name: scossa; }
+  #tema:hover .icona { animation-name: giro; }
+}
+@keyframes guizzo { 45% { transform: scale(1.22); } }
+@keyframes a-sinistra { 45% { transform: translateX(-5px); } }
+@keyframes a-destra { 45% { transform: translateX(5px); } }
+@keyframes giu { 45% { transform: translateY(4px); } }
+@keyframes giro { from { transform: rotate(-90deg); } }
+@keyframes scossa { 20% { transform: rotate(-14deg); } 45% { transform: rotate(12deg); } 70% { transform: rotate(-7deg); } }
+input[type=checkbox]:checked { animation: scatto .28s var(--molla); }
+@keyframes scatto { 40% { transform: scale(1.25); } }
+.interruttore :is(span, button) { transition: background .2s, color .2s, box-shadow .2s; }
+
+/* finestre e menu: si aprono e si chiudono */
+.dialogo, .menu { opacity: 0; transition: opacity .2s, transform .3s var(--molla), display .2s allow-discrete, overlay .2s allow-discrete; }
+.dialogo { transform: translateY(26px) scale(.96); }
+.menu { transform: translateY(-10px) scale(.95); transform-origin: top right; }
+.dialogo[open], .menu:popover-open { opacity: 1; transform: none; }
+.dialogo::backdrop { opacity: 0; transition: opacity .2s, display .2s allow-discrete, overlay .2s allow-discrete; }
+.dialogo[open]::backdrop { opacity: 1; }
+@starting-style {
+  .dialogo[open] { opacity: 0; transform: translateY(26px) scale(.96); }
+  .menu:popover-open { opacity: 0; transform: translateY(-10px) scale(.95); }
+  .dialogo[open]::backdrop { opacity: 0; }
+}
+.messaggio.visibile { transition: transform .42s var(--molla); }
+.lascia { animation: compare .2s ease-out; }
+.lascia::before { animation: respira 1.4s ease-in-out infinite alternate; }
+@keyframes compare { from { opacity: 0; } }
+@keyframes respira { to { transform: scale(.985); } }
+:is(.rifiuto, .errore):not(:empty) { animation: no .4s ease-out; }
+@keyframes no { 20% { transform: translateX(-8px); } 45% { transform: translateX(6px); } 70% { transform: translateX(-3px); } }
+
+/* cose vive: il saluto, le macchie di colore, la registrazione, un lavoro che avanza */
+.saluto { background-size: 150% 100%; animation: luce 9s ease-in-out infinite alternate; }
+@keyframes luce { from { background-position: 60% 0; } to { background-position: 100% 0; } }
+body::before { inset: -8%; animation: deriva 26s ease-in-out infinite alternate; }
+@keyframes deriva { to { transform: translate3d(3.5%, -3%, 0) scale(1.05); } }
+.registrando #ferma { animation: battito 1.6s ease-out infinite; }
+@keyframes battito { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--verde) 55%, transparent); } to { box-shadow: 0 0 0 18px transparent; } }
+.avanzamento i { position: relative; overflow: hidden; }
+.avanzamento i::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .6), transparent); animation: scorre 1.8s linear infinite; }
+@keyframes scorre { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+
 @media (prefers-reduced-motion: reduce) {
-  *, ::before, ::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
+  *, ::before, ::after, ::backdrop { transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
 }

@@ -2,8 +2,7 @@
 // la voce vera.
 
 import { el } from "./comune.js";
-
-export const menoMovimento = matchMedia("(prefers-reduced-motion: reduce)");
+import { menoMovimento } from "./moto.js";
 
 export function creaOnde(contenitore, quante = 64) {
   const barre = Array.from({ length: quante }, () => el("i"));

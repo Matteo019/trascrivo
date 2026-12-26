@@ -1,5 +1,7 @@
 // Cose usate da tutte le pagine: chiamate al server, elementi, date, messaggi, domande.
 
+import { inFila, vaVia } from "./moto.js";
+
 export const $ = (id) => document.getElementById(id);
 export const sessione = { io: null };       // utente corrente, con il token CSRF
 
@@ -82,12 +84,14 @@ export const semplice = (t) => t.replace(/[^\x00-\x7f]/gu, (c) => {
 // Rifà solo le righe cambiate, e chi ha il fuoco lo tiene. `firma` dice da cosa dipende l'aspetto di una riga.
 export function disegnaElenco(elenco, voci, firma, riga) {
   const vecchie = new Map([...elenco.children].map((li) => [li.dataset.id, li]));
+  const conGente = elenco.children.length > 0;
   voci.forEach((v, i) => {
     const adesso = JSON.stringify(firma(v));
     let li = vecchie.get(v.id);
     if (li?.firma !== adesso) {
       const nuova = riga(v);
       Object.assign(nuova, { firma: adesso }).dataset.id = v.id;
+      if (!li && conGente) requestAnimationFrame(() => inFila([nuova]));
       if (li) {
         const fuoco = li.contains(document.activeElement) && document.activeElement.dataset.azione;
         li.replaceWith(nuova);
@@ -98,6 +102,7 @@ export function disegnaElenco(elenco, voci, firma, riga) {
     if (elenco.children[i] !== li) elenco.insertBefore(li, elenco.children[i] || null);
     vecchie.delete(v.id);
   });
+  if (vecchie.size < 4) vecchie.forEach(vaVia);        // cambiando filtro ne spariscono tante: lì sarebbe confusione
   vecchie.forEach((li) => li.remove());
 }
 

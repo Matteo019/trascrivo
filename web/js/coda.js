@@ -3,6 +3,7 @@
 import { $, api, attivo, chiedi, data, disegnaElenco, el, messaggio, minuti, percento, PUNTO, sessione, tondo } from "./comune.js";
 import { avvisaFine } from "./avvisi.js";
 import { colore, nomeProgetto } from "./progetti.js";
+import { salta } from "./moto.js";
 import { creaPagine } from "./pagine.js";
 import { aggiornaRaccolta, titoloDi } from "./raccolta.js";
 
@@ -36,6 +37,7 @@ async function finiti(usciti) {
 function disegna() {
   disegnaElenco($("job"), lavori, (j) => [j, colore(j.progetto_id), nomeProgetto(j.progetto_id)], riga);
   const quanti = lavori.filter(attivo).length + $("caricamenti").children.length, niente = !lavori.length && !$("caricamenti").children.length;
+  if (quanti && $("quanti-corso").textContent !== String(quanti)) salta($("quanti-corso"));
   $("quanti-corso").textContent = String(quanti);
   $("quanti-corso").hidden = !quanti;
   $("niente-corso").hidden = !niente;

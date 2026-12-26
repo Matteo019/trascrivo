@@ -2,6 +2,7 @@
 // Valgono anche le frecce e Pag su / Pag giù della tastiera.
 
 import { el, icona } from "./comune.js";
+import { inFila } from "./moto.js";
 
 const barre = [];
 
@@ -58,10 +59,11 @@ export function creaPagine(spazio, voci, { quante = 0, inRiga = false, scelta = 
     const nuova = Math.max(0, Math.min(n, gruppi.length - 1));
     if (girata && nuova === pagina) return;
     if (girata) toccata = null;
+    const verso = Math.sign(nuova - pagina);
     pagina = nuova;
     gruppi.forEach((g, i) => g.forEach((v) => { v.hidden = i !== pagina; }));
     barra.segna(pagina, gruppi.length);
-    if (girata) spazio.animate([{ opacity: 0, transform: "translateX(12px)" }, { opacity: 1, transform: "none" }], { duration: 160, easing: "ease-out" });
+    if (girata) inFila(gruppi[pagina], verso, 28);
   }
 
   function dividi(ridisegnato) {

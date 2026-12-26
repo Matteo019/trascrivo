@@ -5,7 +5,7 @@ import { riprendiAvvisi } from "./avvisi.js";
 import { lasciaIngresso, mostraIngresso } from "./accesso.js";
 import { apriAdmin, chiudiAdmin } from "./admin.js";
 import { caricaProgetti } from "./progetti.js";
-import { menoMovimento } from "./onde.js";
+import { creaCursore, inFila, menoMovimento, presenta } from "./moto.js";
 import { aggiornaCoda } from "./coda.js";
 import { apriLettura, chiudiLettura, correzioniAperte } from "./lettura.js";
 import { caricamentiAperti, prossimo, staRegistrando } from "./carica.js";
@@ -24,18 +24,25 @@ if (finestra) {
 const VISTE = ["vista-ingresso", "vista-registra", "vista-corso", "vista-raccolta", "vista-lettura", "vista-admin"];
 const PERCORSI = { "#corso": "vista-corso", "#raccolta": "vista-raccolta", "#amministrazione": "vista-admin" };
 let vista = "", percorso = "";
+const muoviCursore = creaCursore($("schede"));
 
 function mostra(nuova) {
   for (const v of VISTE) $(v).hidden = v !== nuova;
   $("testata").hidden = $("schede").hidden = nuova === "vista-ingresso";
   document.body.dataset.vista = nuova;
-  for (const a of $("schede").children) {
+  for (const a of $("schede").querySelectorAll("a")) {
     if (a.dataset.vista === (nuova === "vista-lettura" ? "vista-raccolta" : nuova)) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   }
   // con correzioni da salvare si va via così solo se scade la sessione: restano lì, e rientrando si riprende
   if (vista === "vista-lettura" && nuova !== vista && !correzioniAperte()) chiudiLettura();
   if (vista === "vista-admin" && nuova !== vista) chiudiAdmin();
+  if (nuova !== vista) {
+    const prima = VISTE.indexOf(vista), dopo = VISTE.indexOf(nuova);
+    muoviCursore();
+    presenta($(nuova), prima < 1 || !dopo ? 0 : Math.sign(dopo - prima));
+    requestAnimationFrame(() => inFila($(nuova).querySelectorAll(".spazio li, .numeri > *"), Math.sign(dopo - prima) || 1));
+  }
   vista = nuova;
 }
 
