@@ -4,15 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#DB3727" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#761814" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#FFFFFF">
 <title>Trascrivo</title>
 <link rel="icon" href="icone/icona.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icone/icona-180.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="preload" href="font/special-gothic.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="font/special-gothic-expanded-one.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="font/open-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="font/outfit.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="stile.css">
+<script src="js/tema.js"></script>
 <script type="module" src="js/principale.js"></script>
 </head>
 <body>
@@ -20,60 +20,44 @@
 <!-- disegni usati più volte -->
 <svg class="riserva" width="0" height="0" aria-hidden="true" focusable="false">
   <defs>
-    <clipPath id="taglio-finestra"><rect x="215" y="257" width="574" height="150" rx="75"/></clipPath>
-    <clipPath id="taglio-quadrante"><rect width="240" height="116" rx="6"/></clipPath>
-    <g id="denti"><rect x="-5" y="-37" width="10" height="16" rx="2"/><rect x="-5" y="21" width="10" height="16" rx="2"/></g>
-    <symbol id="i-registra" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="currentColor"/></symbol>
-    <symbol id="i-pausa" viewBox="0 0 24 24"><path d="M5 4h5v16H5zM14 4h5v16h-5z" fill="currentColor"/></symbol>
-    <symbol id="i-avanti" viewBox="0 0 24 24"><path d="M6 3.5v17L21 12z" fill="currentColor"/></symbol>
-    <symbol id="i-ferma" viewBox="0 0 24 24"><path d="M5 5h14v14H5z" fill="currentColor"/></symbol>
-    <symbol id="i-carica" viewBox="0 0 24 24"><path d="M12 2.5l7 8h-4.5V16h-5v-5.5H5zM4 18.5h16V22H4z" fill="currentColor"/></symbol>
-    <symbol id="i-scarica" viewBox="0 0 24 24"><path d="M12 16l7-8h-4.5V2.5h-5V8H5zM4 18.5h16V22H4z" fill="currentColor"/></symbol>
-    <symbol id="i-cestino" viewBox="0 0 24 24"><path d="M9 2h6l1 2.5h5V8H3V4.5h5zM5 9.5h14L17.8 22H6.2z" fill="currentColor"/></symbol>
-    <symbol id="i-matita" viewBox="0 0 24 24"><path d="M3 21l1.2-5.2L15.5 4.5l4 4L8.2 19.8zM16.8 3.2L18.5 1.5l4 4-1.7 1.7z" fill="currentColor"/></symbol>
-    <symbol id="i-copia" viewBox="0 0 24 24"><path d="M2.5 2.5h13V7H7v9.5H2.5zM8.5 8.5h13v13h-13z" fill="currentColor"/></symbol>
-    <symbol id="i-cerca" viewBox="0 0 24 24"><path d="M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM15.5 15.5l6 6" fill="none" stroke="currentColor" stroke-width="3.2"/></symbol>
-    <symbol id="i-indietro" viewBox="0 0 24 24"><path d="M10.5 3.5L2 12l8.5 8.5v-5.7H22V9.2H10.5z" fill="currentColor"/></symbol>
-    <symbol id="i-chiudi" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="3.6"/></symbol>
-    <symbol id="i-su" viewBox="0 0 24 24"><path d="M4 16l8-8 8 8" fill="none" stroke="currentColor" stroke-width="3.6"/></symbol>
-    <symbol id="i-giu" viewBox="0 0 24 24"><path d="M4 8l8 8 8-8" fill="none" stroke="currentColor" stroke-width="3.6"/></symbol>
-    <symbol id="i-spunta" viewBox="0 0 24 24"><path d="M3.5 12.5l5.5 5.5L20.5 6.5" fill="none" stroke="currentColor" stroke-width="3.8"/></symbol>
-    <symbol id="i-cartella" viewBox="0 0 24 24"><path d="M2 4h7.5l2.5 3H22v13.5H2z" fill="currentColor"/></symbol>
-    <symbol id="i-chiuso" viewBox="0 0 24 24"><path d="M4 10.5h16V22H4z" fill="currentColor"/><path d="M7.5 11V7.5a4.5 4.5 0 0 1 9 0V11" fill="none" stroke="currentColor" stroke-width="3"/></symbol>
-    <symbol id="i-aperto" viewBox="0 0 24 24"><path d="M4 10.5h16V22H4z" fill="currentColor"/><path d="M7.5 11V6a4.5 4.5 0 0 1 8.8-1.3" fill="none" stroke="currentColor" stroke-width="3"/></symbol>
+    <symbol id="i-onde" viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-microfono" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></g></symbol>
+    <symbol id="i-sole" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g></symbol>
+    <symbol id="i-luna" viewBox="0 0 24 24"><path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-pausa" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></symbol>
+    <symbol id="i-ferma" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></symbol>
+    <symbol id="i-carica" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 17v3h16v-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-scarica" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M4 17v3h16v-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-cestino" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-matita" viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19zM13.5 7.5l3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-copia" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h3"/></g></symbol>
+    <symbol id="i-cerca" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></g></symbol>
+    <symbol id="i-indietro" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-chiudi" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-su" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-giu" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-spunta" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-cartella" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-chiuso" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></g></symbol>
+    <symbol id="i-aperto" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.7-1.5"/></g></symbol>
   </defs>
 </svg>
 
-<!-- Cassetta, in decimi di millimetro di una vera: 100,4 x 63,8, con i rocchetti a 42,4 uno dall'altro.
-     Accesso, piastra e lettura ne mettono una copia ciascuno (js/cassetta.js). -->
-<template id="modello-cassetta">
-  <svg class="disegno" viewBox="0 0 1004 638" aria-hidden="true" focusable="false">
-    <rect class="guscio-buio" width="1004" height="638" rx="28"/>
-    <rect class="guscio-luce" width="996" height="630" rx="26"/>
-    <rect class="guscio" x="8" y="8" width="988" height="622" rx="22"/>
-    <path class="guscio-buio" d="M22 486h14v122H22zM46 486h14v122H46zM70 486h14v122H70zM920 486h14v122h-14zM944 486h14v122h-14zM968 486h14v122h-14z"/>
-    <path class="guscio-luce" d="M196 630L228 497Q231 487 241 487H763Q773 487 776 497L808 630Z"/>
-    <path class="fascia" d="M206 630L237 503Q239 496 246 496H766Q772 496 774 503L805 630Z"/>
-    <g class="fondo-vano"><circle cx="356" cy="588" r="18"/><circle cx="648" cy="588" r="18"/><rect x="262" y="572" width="34" height="34" rx="8"/><rect x="708" y="572" width="34" height="34" rx="8"/></g>
-    <circle class="guscio-luce" cx="502" cy="548" r="14"/><path class="taglio-vite" d="M494 540l16 16"/>
-    <rect class="carta" x="40" y="34" width="924" height="430" rx="16"/>
-    <path class="strisce" d="M40 272H964V284H40ZM40 296H964V368H40ZM40 380H964V392H40Z"/>
-    <g class="lato"><rect x="82" y="286" width="92" height="92" rx="14"/><text x="128" y="355" text-anchor="middle"></text></g>
-    <rect class="fondo-finestra" x="215" y="257" width="574" height="150" rx="75"/>
-    <g clip-path="url(#taglio-finestra)">
-      <circle class="nastro" cx="290" cy="332" r="230"/><circle class="spira" cx="290" cy="332" r="204"/><circle class="spira" cx="290" cy="332" r="172"/>
-      <circle class="nastro" cx="714" cy="332" r="122"/><circle class="spira" cx="714" cy="332" r="98"/>
-    </g>
-    <circle class="guscio-buio" cx="290" cy="332" r="54"/><circle class="guscio-buio" cx="714" cy="332" r="54"/>
-    <g class="rocchetto"><path d="M290 278a54 54 0 1 1 0 108a54 54 0 1 1 0-108zM290 298a34 34 0 1 0 0 68a34 34 0 1 0 0-68z"/><use href="#denti" transform="translate(290 332)"/><use href="#denti" transform="translate(290 332) rotate(60)"/><use href="#denti" transform="translate(290 332) rotate(120)"/></g>
-    <g class="rocchetto"><path d="M714 278a54 54 0 1 1 0 108a54 54 0 1 1 0-108zM714 298a34 34 0 1 0 0 68a34 34 0 1 0 0-68z"/><use href="#denti" transform="translate(714 332)"/><use href="#denti" transform="translate(714 332) rotate(60)"/><use href="#denti" transform="translate(714 332) rotate(120)"/></g>
-  </svg>
-</template>
+<!-- in alto, su tutte le pagine tranne l'accesso -->
+<header id="testata" class="testata" hidden>
+  <a class="marchio" href="#" aria-label="Trascrivo, torna alla raccolta">
+    <span class="segno" aria-hidden="true"><svg class="icona"><use href="#i-onde"/></svg></span>
+    <span class="nome-e-data"><b>trascrivo</b><span id="oggi"></span></span>
+  </a>
+  <button type="button" id="tema" class="tondo"><svg class="icona sole" aria-hidden="true"><use href="#i-sole"/></svg><svg class="icona luna" aria-hidden="true"><use href="#i-luna"/></svg></button>
+  <button type="button" id="chi" class="utente" popovertarget="menu"><span></span><svg class="icona" aria-hidden="true"><use href="#i-giu"/></svg></button>
+</header>
 
 <!-- accesso e invito -->
 <main id="vista-ingresso" class="ingresso" hidden>
   <header class="insegna-ingresso">
-    <h1>Trascrivo</h1>
+    <span class="segno" aria-hidden="true"><svg class="icona"><use href="#i-onde"/></svg></span>
+    <h1>trascrivo</h1>
     <p>Dalla voce al testo, in privato.</p>
   </header>
 
@@ -99,7 +83,7 @@
         <input id="accesso-password" type="password" name="password" autocomplete="current-password" enterkeyhint="go" maxlength="256" required>
         <button type="button" class="mostra" aria-label="Mostra la password">Mostra</button>
       </div>
-      <button type="submit" class="bottone giallo">Accedi</button>
+      <button type="submit" class="bottone primario">Accedi</button>
       <p class="maiuscole" role="status"></p>
     </form>
 
@@ -117,77 +101,48 @@
         <label for="invito-ripeti">Ripeti la password</label>
         <input id="invito-ripeti" type="password" name="ripeti" autocomplete="new-password" minlength="10" maxlength="256" enterkeyhint="go" required>
       </div>
-      <button type="submit" class="bottone giallo">Crea account</button>
+      <button type="submit" class="bottone primario">Crea account</button>
       <p class="maiuscole" role="status"></p>
     </form>
   </section>
 </main>
 
-<!-- applicazione: la piastra, i lavori in corso, lo scaffale con la raccolta -->
+<!-- applicazione: registra o carica, i lavori in corso, la raccolta -->
 <div id="vista-app" hidden>
-  <header class="piastra">
-    <div class="testata">
-      <h1 class="insegna-piccola">Trascrivo</h1>
-      <button type="button" id="chi" class="utente" popovertarget="menu"><span></span><svg class="icona" aria-hidden="true"><use href="#i-giu"/></svg></button>
+  <header class="avvio">
+    <h1 id="saluto" class="saluto">Ciao</h1>
+    <div class="sorgenti">
+      <button type="button" id="registra" class="sorgente"><span class="testina"><svg class="icona" aria-hidden="true"><use href="#i-microfono"/></svg></span>Registra</button>
+      <button type="button" id="scegli" class="sorgente"><span class="testina"><svg class="icona" aria-hidden="true"><use href="#i-carica"/></svg></span>Scegli i file</button>
+      <button type="button" id="pausa" class="bottone grande" aria-pressed="false" hidden><svg class="icona" aria-hidden="true"><use href="#i-pausa"/></svg><span>Pausa</span></button>
+      <button type="button" id="ferma" class="bottone grande primario" hidden><svg class="icona" aria-hidden="true"><use href="#i-ferma"/></svg>Ferma e trascrivi</button>
+      <input type="file" id="file" accept=".opus,.ogg,.mp3,.wav,.m4a,.webm,audio/*" multiple hidden>
     </div>
-    <div class="vano" aria-hidden="true"></div>
-    <div class="cassetta" id="cassetta-piastra">
-      <div class="etichetta">
-        <div class="rigo">
-          <label for="titolo-nuovo">Titolo</label>
-          <input id="titolo-nuovo" maxlength="150" placeholder="facoltativo" autocomplete="off" enterkeyhint="done">
-        </div>
-      </div>
+    <p id="contatore" class="contatore" role="timer" hidden></p>
+    <p id="stato-registra" class="stato-registra" role="status"></p>
+    <div id="livello" class="onde" role="meter" aria-label="Livello del microfono" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+    <div class="comandi">
+      <label>Titolo <input id="titolo-nuovo" maxlength="150" placeholder="facoltativo" autocomplete="off" enterkeyhint="done"></label>
+      <label>Cartella <select id="cartella"><option value="">Nessuna</option></select></label>
+      <fieldset class="interruttore">
+        <legend>Lingua</legend>
+        <label><input type="radio" name="lingua" value="it"><span>Italiano</span></label>
+        <label><input type="radio" name="lingua" value="en"><span>Inglese</span></label>
+        <label><input type="radio" name="lingua" value="auto" aria-label="Automatica"><span>Auto</span></label>
+      </fieldset>
     </div>
-    <div class="strumenti">
-      <div class="misuratore">
-        <svg id="livello" viewBox="0 0 240 116" role="meter" aria-label="Livello del microfono" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-          <g clip-path="url(#taglio-quadrante)">
-            <rect class="faccia" width="240" height="116"/>
-            <path class="tacche" d="M42.2 85.4A112 112 0 0 1 150.9 58.3M42.2 85.4L28.3 71.0M67.4 67.1L58.0 49.5M96.7 56.4L92.6 36.9M127.8 54.3L129.2 34.3M54.2 75.4L48.3 67.3M81.7 60.8L78.3 51.4M112.2 54.3L111.5 44.3M143.3 56.4L145.4 46.7"/>
-            <path class="zona-rossa" d="M156.8 52.8A119 119 0 0 1 202.7 80.4"/>
-            <path id="lancetta" class="lancetta" d="M120 166V40"/>
-            <circle class="perno" cx="120" cy="122" r="21"/>
-          </g>
-        </svg>
-        <p id="contatore" class="contatore" role="timer" aria-label="Tempo registrato"></p>
-      </div>
-      <div class="comandi">
-        <label class="scelta-cartella">Cartella
-          <select id="cartella"><option value="">Nessuna</option></select>
-        </label>
-        <fieldset class="interruttore">
-          <legend>Lingua</legend>
-          <label><input type="radio" name="lingua" value="it" aria-label="Italiano"><span>Ita<i>liano</i></span></label>
-          <label><input type="radio" name="lingua" value="en" aria-label="Inglese"><span>Ing<i>lese</i></span></label>
-          <label><input type="radio" name="lingua" value="auto" aria-label="Automatica"><span>Auto<i>matica</i></span></label>
-        </fieldset>
-      </div>
-    </div>
-    <div class="fronte">
-      <div class="tastiera">
-        <button type="button" id="registra" class="tasto"><svg class="icona rossa" aria-hidden="true"><use href="#i-registra"/></svg>Registra</button>
-        <button type="button" id="scegli" class="tasto giallo"><svg class="icona" aria-hidden="true"><use href="#i-carica"/></svg>Scegli i file</button>
-        <button type="button" id="pausa" class="tasto" aria-pressed="false" hidden><svg class="icona" aria-hidden="true"><use href="#i-pausa"/></svg><span>Pausa</span></button>
-        <button type="button" id="ferma" class="tasto giallo" hidden><svg class="icona" aria-hidden="true"><use href="#i-ferma"/></svg>Ferma e trascrivi</button>
-        <input type="file" id="file" accept=".opus,.ogg,.mp3,.wav,.m4a,.webm,audio/*" multiple hidden>
-      </div>
-      <div class="piastra-note">
-        <p id="stato-piastra" role="status"></p>
-        <p id="limiti"></p>
-      </div>
-    </div>
+    <p id="limiti" class="limiti-file"></p>
   </header>
 
   <main>
-    <section id="sezione-coda" class="coda" aria-labelledby="titolo-coda" hidden>
+    <section id="sezione-coda" class="sezione coda" aria-labelledby="titolo-coda" hidden>
       <h2 id="titolo-coda">In lavorazione</h2>
-      <ul id="caricamenti" class="nastri" aria-label="File in arrivo"></ul>
-      <ul id="job" class="nastri" aria-label="Trascrizioni in corso"></ul>
+      <ul id="caricamenti" class="lavori pannello" aria-label="File in arrivo"></ul>
+      <ul id="job" class="lavori pannello" aria-label="Trascrizioni in corso"></ul>
     </section>
 
-    <section class="scaffale" aria-labelledby="titolo-raccolta">
-      <div class="scaffale-testa">
+    <section class="sezione" aria-labelledby="titolo-raccolta">
+      <div class="sezione-testa">
         <h2 id="titolo-raccolta">Raccolta</h2>
         <button type="button" id="importa" class="bottone"><svg class="icona" aria-hidden="true"><use href="#i-carica"/></svg><span>Importa<i> .txt</i></span></button>
         <button type="button" id="gestisci-cartelle" class="bottone" aria-label="Cartelle e glossari"><svg class="icona" aria-hidden="true"><use href="#i-cartella"/></svg><span>Cartelle</span></button>
@@ -197,7 +152,7 @@
           <input type="search" id="cerca" aria-label="Cerca nei titoli e nei testi" placeholder="Cerca nei titoli e nei testi" autocomplete="off" maxlength="200" enterkeyhint="search">
         </form>
       </div>
-      <div id="filtro-cartelle" class="linguette" role="group" aria-label="Mostra una cartella"></div>
+      <div id="filtro-cartelle" class="pillole" role="group" aria-label="Mostra una cartella"></div>
       <div id="riga-elenco" class="riga-elenco" hidden>
         <label class="scegli-tutti"><input type="checkbox" id="scegli-tutti" class="casella" aria-label="Scegli tutti i testi mostrati"><span id="conteggio" role="status"></span></label>
         <label class="ordina">Ordina per
@@ -211,13 +166,12 @@
           </select>
         </label>
       </div>
-      <ul id="testi" class="dorsi" aria-label="Testi"></ul>
+      <ul id="testi" class="testi pannello" aria-label="Testi"></ul>
       <p id="nessun-testo" class="nessuno" role="status" hidden></p>
-      <div id="raccolta-vuota" class="posti-vuoti" hidden>
-        <div class="dorso-bianco">
-          <p><b>Qui c'è posto</b>I testi finiti arrivano da soli su questo scaffale. Se hai già dei .txt puoi metterceli subito.</p>
-          <button type="button" id="importa-primo" class="bottone giallo">Importa i .txt</button>
-        </div>
+      <div id="raccolta-vuota" class="vuoto pannello" hidden>
+        <b>Ancora nessun testo</b>
+        <p>I testi finiti arrivano qui da soli. Se hai già dei .txt puoi importarli subito.</p>
+        <button type="button" id="importa-primo" class="bottone primario">Importa i .txt</button>
       </div>
       <div class="avvertenze">
         <p>Se incolli una trascrizione in un servizio AI esterno, i dati escono dal controllo di questo servizio.
@@ -230,13 +184,13 @@
     </section>
   </main>
 
-  <div id="barra-scelta" class="tastiera barra-scelta" role="toolbar" aria-label="Testi scelti" hidden>
-    <p><b id="quanti" aria-hidden="true"></b><span aria-hidden="true">scelti</span><span id="quanti-voce" class="solo-voce" role="status"></span></p>
-    <button type="button" id="scelta-sposta" class="tasto"><svg class="icona" aria-hidden="true"><use href="#i-cartella"/></svg>Sposta</button>
-    <button type="button" id="scelta-conserva" class="tasto"></button>
-    <button type="button" id="scelta-elimina" class="tasto"><svg class="icona" aria-hidden="true"><use href="#i-cestino"/></svg>Elimina</button>
-    <button type="button" id="scelta-scarica" class="tasto giallo"><svg class="icona" aria-hidden="true"><use href="#i-scarica"/></svg>Scarica</button>
-    <button type="button" id="scelta-niente" class="tasto quadrato" aria-label="Togli la scelta" title="Togli la scelta"><svg class="icona" aria-hidden="true"><use href="#i-chiudi"/></svg></button>
+  <div id="barra-scelta" class="barra-scelta" role="toolbar" aria-label="Testi scelti" hidden>
+    <p><b id="quanti" aria-hidden="true"></b><span id="scelti" aria-hidden="true"></span><span id="quanti-voce" class="solo-voce" role="status"></span></p>
+    <button type="button" id="scelta-sposta" class="bottone"><svg class="icona" aria-hidden="true"><use href="#i-cartella"/></svg>Sposta</button>
+    <button type="button" id="scelta-conserva" class="bottone"></button>
+    <button type="button" id="scelta-elimina" class="bottone"><svg class="icona" aria-hidden="true"><use href="#i-cestino"/></svg>Elimina</button>
+    <button type="button" id="scelta-scarica" class="bottone primario"><svg class="icona" aria-hidden="true"><use href="#i-scarica"/></svg>Scarica</button>
+    <button type="button" id="scelta-niente" class="tondo" aria-label="Togli la scelta" title="Togli la scelta"><svg class="icona" aria-hidden="true"><use href="#i-chiudi"/></svg></button>
   </div>
 </div>
 
@@ -258,11 +212,9 @@
       <p id="scadenza"></p>
       <button type="button" id="conserva" class="bottone"></button>
       <button type="button" id="prolunga" class="bottone"></button>
-      <label class="scelta-cartella">Cartella <select id="cartella-testo"></select></label>
+      <label class="cartella-testo">Cartella <select id="cartella-testo"></select></label>
     </div>
-    <div class="cassetta" id="cassetta-lettura">
-      <div class="etichetta" aria-hidden="true"><p class="rigo" id="etichetta-titolo"></p><p class="rigo" id="etichetta-data"></p></div>
-    </div>
+    <div id="onde-lettura" class="onde" aria-hidden="true" hidden></div>
   </header>
   <div class="barra-lettura">
     <form id="form-trova" class="cerca" role="search">
@@ -273,17 +225,17 @@
       <button type="button" id="trova-dopo" aria-label="Risultato successivo"><svg class="icona" aria-hidden="true"><use href="#i-giu"/></svg></button>
     </form>
     <div class="azioni" id="azioni-lettura">
-      <button type="button" id="copia"><svg class="icona" aria-hidden="true"><use href="#i-copia"/></svg>Copia tutto</button>
-      <button type="button" id="correggi"><svg class="icona" aria-hidden="true"><use href="#i-matita"/></svg>Correggi</button>
-      <button type="button" id="elimina"><svg class="icona" aria-hidden="true"><use href="#i-cestino"/></svg>Elimina</button>
-      <button type="button" id="scarica" class="giallo"><svg class="icona" aria-hidden="true"><use href="#i-scarica"/></svg>Scarica</button>
+      <button type="button" id="copia" class="bottone"><svg class="icona" aria-hidden="true"><use href="#i-copia"/></svg>Copia tutto</button>
+      <button type="button" id="correggi" class="bottone"><svg class="icona" aria-hidden="true"><use href="#i-matita"/></svg>Correggi</button>
+      <button type="button" id="elimina" class="bottone"><svg class="icona" aria-hidden="true"><use href="#i-cestino"/></svg>Elimina</button>
+      <button type="button" id="scarica" class="bottone primario"><svg class="icona" aria-hidden="true"><use href="#i-scarica"/></svg>Scarica</button>
     </div>
     <div class="azioni" id="azioni-correzione" hidden>
-      <button type="button" id="annulla-correzione"><svg class="icona" aria-hidden="true"><use href="#i-chiudi"/></svg>Lascia com'era</button>
-      <button type="button" id="salva-correzione" class="giallo"><svg class="icona" aria-hidden="true"><use href="#i-spunta"/></svg>Salva</button>
+      <button type="button" id="annulla-correzione" class="bottone"><svg class="icona" aria-hidden="true"><use href="#i-chiudi"/></svg>Lascia com'era</button>
+      <button type="button" id="salva-correzione" class="bottone primario"><svg class="icona" aria-hidden="true"><use href="#i-spunta"/></svg>Salva</button>
     </div>
     <div class="azioni" id="azioni-diretta" hidden>
-      <button type="button" id="annulla-lavoro"><svg class="icona" aria-hidden="true"><use href="#i-chiudi"/></svg>Annulla</button>
+      <button type="button" id="annulla-lavoro" class="bottone"><svg class="icona" aria-hidden="true"><use href="#i-chiudi"/></svg>Annulla</button>
     </div>
   </div>
   <article class="foglio">
@@ -298,22 +250,22 @@
     <a class="indietro" href="#"><svg class="icona" aria-hidden="true"><use href="#i-indietro"/></svg>Raccolta</a>
     <h1>Amministrazione</h1>
   </header>
-  <section class="scaffale">
+  <section class="sezione">
     <h2>Coda</h2>
     <p>I lavori attivi e quelli delle ultime 24 ore di tutti gli utenti. Priorità più alta = prima; i tuoi partono da
       10, quelli degli utenti da 0.</p>
-    <ul id="admin-coda" class="nastri"></ul>
+    <ul id="admin-coda" class="lavori pannello"></ul>
     <h2>Invita un utente</h2>
     <form id="form-nuovo-invito" class="modulo-invito">
       <label>Email <input type="email" name="email" autocomplete="off" maxlength="320" required></label>
       <label>Ruolo <select name="ruolo"><option value="user">Utente</option><option value="admin">Amministratore</option></select></label>
-      <button type="submit" class="bottone giallo">Crea il link di invito</button>
+      <button type="submit" class="bottone primario">Crea il link di invito</button>
     </form>
     <div id="link-invito" class="cartellino" role="status" hidden></div>
-    <ul id="admin-inviti" class="nastri"></ul>
+    <ul id="admin-inviti" class="lavori pannello"></ul>
     <h2>Utenti</h2>
     <p>Limiti vuoti = valori predefiniti del server.</p>
-    <ul id="admin-utenti" class="nastri"></ul>
+    <ul id="admin-utenti" class="lavori pannello"></ul>
   </section>
 </main>
 
@@ -346,7 +298,7 @@
     <h3>Nuova cartella</h3>
     <label>Nome <input name="nome" maxlength="100" autocomplete="off" required></label>
     <label>Glossario <textarea name="glossario" rows="2" maxlength="5000"></textarea></label>
-    <div class="azioni"><button type="submit" class="bottone giallo">Crea</button></div>
+    <div class="azioni"><button type="submit" class="bottone primario">Crea</button></div>
   </form>
   <p class="errore" id="errore-cartelle" role="alert"></p>
   <form method="dialog" class="azioni"><button class="bottone">Chiudi</button></form>
@@ -363,7 +315,7 @@
     <p id="maiuscole-password" role="status"></p>
     <div class="azioni">
       <button type="button" class="bottone" id="chiudi-account">Annulla</button>
-      <button type="submit" class="bottone giallo">Salva</button>
+      <button type="submit" class="bottone primario">Salva</button>
     </div>
   </form>
 </dialog>
@@ -373,7 +325,7 @@
   <p id="domanda-dettagli"></p>
   <form method="dialog" class="azioni">
     <button class="bottone" value="no">Indietro</button>
-    <button class="bottone rosso" value="si" id="domanda-si"></button>
+    <button class="bottone pericolo" value="si" id="domanda-si"></button>
   </form>
 </dialog>
 

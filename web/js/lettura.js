@@ -2,14 +2,13 @@
 // Mentre il worker lavora la pagina si allunga da sola con le righe già salvate.
 
 import { $, api, attivo, chiedi, data, el, giorniRimasti, giorno, icona, messaggio, minuti, orario, parole, percento, semplice, sessione } from "./comune.js";
-import { colore, riempi } from "./cartelle.js";
-import { creaCassetta } from "./cassetta.js";
+import { riempi } from "./cartelle.js";
 import { annulla } from "./coda.js";
-import { aggiornaRaccolta, conserva, elimina, mettiIn, titoloDi } from "./raccolta.js";
+import { creaOnde } from "./onde.js";
+import { aggiornaRaccolta, conserva, elimina, mettiIn } from "./raccolta.js";
 import { apriScarica } from "./scarica.js";
 
-const cassetta = creaCassetta($("cassetta-lettura"));
-cassetta.lato("");
+creaOnde($("onde-lettura")).forza(0.7);
 let job = null;                // metadati del testo aperto
 let righe = [];                // [{inizio, testo, capoverso}], una per segmento
 let intero = null;             // al posto delle righe, un testo importato senza tempi
@@ -53,11 +52,10 @@ export function chiudiLettura() {
   job = null;
   prendi({});
   correggendo = false;
-  for (const n of ["titolo", "dettagli", "nota-testo", "etichetta-titolo", "etichetta-data"]) $(n).textContent = "";
+  for (const n of ["titolo", "dettagli", "nota-testo"]) $(n).textContent = "";
   $("testo").replaceChildren();
   $("trova").value = "";
   cercaNelTesto();
-  cassetta.gira(0);
   scriviTestata();
 }
 
@@ -71,20 +69,16 @@ function scriviTestata() {
   $("form-trova").hidden = job === null || correggendo;
   $("custodia").hidden = !fatto;
   $("titolo").parentElement.hidden = job === null;
-  $("cassetta-lettura").className = `cassetta ${colore(job?.progetto_id)}`;
+  $("onde-lettura").hidden = job?.stato !== "in_elaborazione";
   if (!job) return;
 
   if (document.activeElement !== $("titolo")) $("titolo").textContent = job.titolo;
-  $("etichetta-titolo").textContent = titoloDi(job);
-  $("etichetta-data").textContent = new Date(job.creato_il).toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" });
   $("dettagli").textContent = [data(job.creato_il), job.importato ? "importato da un .txt" : minuti(job.durata_s), LINGUE[job.lingua],
     fatto && parole(testoIntero().match(/\S+/g)?.length ?? 0)].filter(Boolean).join(" · ");
   $("nota-testo").textContent = job.stato === "in_coda" ? "In coda. Il testo compare qui mentre viene scritto."
     : inCorso ? `In ascolto: ${percento(job)}% di ${minuti(job.durata_s)}. Il testo compare qui man mano.`
     : job.stato === "errore" ? job.errore : job.stato === "annullato" ? "Trascrizione annullata."
     : righe.length || intero !== null ? "" : "Whisper non ha sentito nessuna voce in questo audio.";
-  cassetta.gira(job.stato === "in_elaborazione" ? 1.5 : 0);
-  cassetta.nastro(inCorso ? percento(job) / 100 : 0.15);
   if (fatto) scriviCustodia();
 }
 
@@ -218,7 +212,7 @@ function mostraTrovato(cercando) {
   $("trova-prima").hidden = $("trova-dopo").hidden = intervalli.length < 2;
   if (attuale < 0) return;
   const r = intervalli[attuale].getBoundingClientRect();
-  if (r.top < 140 || r.bottom > innerHeight - 140) scrollBy({ top: r.top - innerHeight / 3 });
+  if (r.top < 160 || r.bottom > innerHeight - 140) scrollBy({ top: r.top - innerHeight / 3 });
 }
 
 function vaiAlTrovato(passo) {
@@ -250,7 +244,7 @@ export function correzioniAperte() {
 
 // riscrive il testo senza perdere il punto: la prima riga visibile resta dov'era
 function rifai(cambia) {
-  const visibile = [...$("testo").querySelectorAll("[data-riga]")].find((c) => c.getBoundingClientRect().bottom > 90);
+  const visibile = [...$("testo").querySelectorAll("[data-riga]")].find((c) => c.getBoundingClientRect().bottom > 150);
   const riga = visibile?.dataset.riga, prima = visibile?.getBoundingClientRect().top;
   cambia();
   scriviTestata();

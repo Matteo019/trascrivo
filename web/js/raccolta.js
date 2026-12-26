@@ -53,7 +53,7 @@ const visibili = () => presenti().filter((t) => inCartella(t, mostrata) && (!tro
 
 function disegna() {
   if (!testi) return;
-  disegnaLinguette();
+  disegnaPillole();
   const righe = visibili();
   for (const id of scelti) if (!righe.some((t) => t.id === id)) scelti.delete(id);      // non si agisce su quello che non si vede
   disegnaElenco($("testi"), righe, (t) => [t, trovati?.get(t.id), $("cerca").value, colore(t.progetto_id), nomeCartella(t.progetto_id)], riga);
@@ -76,7 +76,7 @@ function riga(t) {
   const dettagli = el("p", { class: "dettagli" }, cartella && el("b", {}, cartella), cartella && PUNTO, data(t.creato_il),
     el("span", { class: "solo-stretto" }, PUNTO, durata.join("\u00a0"), PUNTO, parole(t.parole), PUNTO, peso(t.dimensione)), PUNTO,
     rimasti ? el("span", { class: rimasti.giorni <= 1 ? "urgente" : null, title: `Scade ${giorno(t.testo_scade_il)}` }, rimasti.testo) : "conservato");
-  return el("li", { class: `${colore(t.progetto_id)}${freschi.has(t.id) ? " fresco" : ""}` }, el("div", { class: "dorso" },
+  return el("li", { class: `${colore(t.progetto_id)}${freschi.has(t.id) ? " fresco" : ""}` }, el("div", { class: "testo-riga" },
     el("label", { class: "scelta" }, el("input", { type: "checkbox", "aria-label": `Scegli «${nome}»`, "data-azione": "scegli" })),
     el("div", { class: "corpo" }, titolo, dettagli,
       estratto && el("p", { class: "estratto" }, ...evidenzia(estratto))),
@@ -98,7 +98,7 @@ function evidenzia(t) {
 
 // --- cartelle e ricerca ---------------------------------------------------------------------------
 
-function disegnaLinguette() {
+function disegnaPillole() {
   if (typeof mostrata === "number" && !nomeCartella(mostrata)) mostrata = "tutte";
   const quanti = (c) => presenti().filter((t) => inCartella(t, c)).length;
   const voci = [["tutte", "Tutti"], ...cartelle.map((c) => [c.id, c.nome])];
@@ -140,7 +140,8 @@ function disegnaScelta() {
   const n = scelti.size, quante = $("testi").children.length;
   $("scegli-tutti").checked = n > 0 && n === quante;
   $("scegli-tutti").indeterminate = n > 0 && n < quante;
-  $("quanti").textContent = String(n).padStart(3, "0");
+  $("quanti").textContent = String(n);
+  $("scelti").textContent = n === 1 ? "scelto" : "scelti";
   $("quanti-voce").textContent = n === 1 ? "1 testo scelto" : `${n} testi scelti`;
   $("barra-scelta").hidden = n === 0;
   $("vista-app").classList.toggle("con-scelta", n > 0);

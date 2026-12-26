@@ -1,13 +1,13 @@
-// La piastra: registra dal microfono o prende i file, e li carica uno alla volta. Da qui passano anche i .txt da
+// Registra dal microfono o prende i file, e li carica uno alla volta. Da qui passano anche i .txt da
 // mettere nella raccolta.
 
 import { $, el, icona, messaggio, orario, sessione, testiInTutto } from "./comune.js";
-import { creaCassetta } from "./cassetta.js";
+import { creaOnde } from "./onde.js";
 import { colore } from "./cartelle.js";
 import { aggiornaRaccolta, cartellaMostrata } from "./raccolta.js";
 
-const cassetta = creaCassetta($("cassetta-piastra"));
-cassetta.lato("");
+const QUIETE = 0.35;           // le onde quando non succede niente
+const onde = creaOnde($("livello"));
 
 // --- coda di caricamento ---------------------------------------------------------------
 
@@ -52,7 +52,7 @@ export function prossimo() {
   const v = coda.find((x) => x.stato === "attesa");
   if (v) invia(v);
   if (importati && !coda.some((x) => x.testo && x.stato !== "errore")) finitiTesti();
-  if (!registrazione) cassetta.gira(v ? 4 : 0);
+  if (!registrazione) onde.forza(v ? 0.8 : QUIETE);
 }
 
 function invia(v) {
@@ -163,18 +163,11 @@ let registrazione = null;
 
 export const staRegistrando = () => registrazione !== null;
 
-const cifre = [..."00000"].map((c) => el("b", { "aria-hidden": "true" }, c));
-$("contatore").append(...cifre.slice(0, 3), ":", ...cifre.slice(3));
-
 function segna(secondi) {
-  const s = Math.floor(secondi);
-  const testo = `${String(Math.floor(s / 60)).padStart(3, "0")}${String(s % 60).padStart(2, "0")}`;
-  cifre.forEach((c, i) => { if (c.textContent !== testo[i]) c.textContent = testo[i]; });
-  $("contatore").setAttribute("aria-label", `Tempo registrato: ${orario(s)}`);
-}
-
-function lancetta(livello) {
-  $("lancetta").style.transform = `rotate(${-50 + 96 * livello}deg)`;
+  const testo = orario(secondi);
+  if ($("contatore").textContent === testo) return;
+  $("contatore").textContent = testo;
+  $("contatore").setAttribute("aria-label", `Tempo registrato: ${testo}`);
 }
 
 function formatoRegistrazione() {
@@ -192,14 +185,14 @@ const ERRORI_MICROFONO = {
 
 async function registra() {
   if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
-    $("stato-piastra").textContent = "Questo browser non permette di registrare dal microfono.";
+    $("stato-registra").textContent = "Questo browser non permette di registrare dal microfono.";
     return;
   }
   let flusso;
   try {
     flusso = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true } });
   } catch (e) {
-    $("stato-piastra").textContent = ERRORI_MICROFONO[e.name] || "Il microfono non risponde.";
+    $("stato-registra").textContent = ERRORI_MICROFONO[e.name] || "Il microfono non risponde.";
     return;
   }
   const tipo = formatoRegistrazione(), pezzi = [];
@@ -221,11 +214,8 @@ async function registra() {
     clearInterval(registrazione.orologio);
     registrazione = null;
     tasti();
-    lancetta(0);
-    segna(0);
-    cassetta.nastro(0);
-    cassetta.gira(0);
-    $("stato-piastra").textContent = "";
+    onde.forza(QUIETE);
+    $("stato-registra").textContent = "";
     if (!pezzi.length) return;
     const quando = new Date().toLocaleString("it-IT", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
     accoda(new File(pezzi, "", { type: tipo.split(";")[0] }), titoloScritto() || `Registrazione del ${quando}`);
@@ -234,8 +224,8 @@ async function registra() {
   registrazione.orologio = setInterval(batti, 250);
   tieniAcceso();
   tasti();
-  cassetta.gira(1.5);
-  $("stato-piastra").textContent = "Sto registrando.";
+  segna(0);
+  $("stato-registra").textContent = "Sto registrando.";
   requestAnimationFrame(misura);
 }
 
@@ -244,17 +234,16 @@ const trascorsi = () => (registrazione.prima + (registrazione.da ? performance.n
 function batti() {
   const secondi = trascorsi(), limite = registrazione.minuti * 60;
   segna(secondi);
-  cassetta.nastro(secondi / limite);
   if (secondi >= limite) {
     messaggio(`Registrazione fermata: ${registrazione.minuti} minuti sono il massimo per un file.`);
     registrazione.registratore.stop();
   } else if (registrazione.da) {
     const muto = performance.now() - registrazione.muto > 8000;
-    $("stato-piastra").textContent = muto ? "Non sento niente: controlla il microfono." : "Sto registrando.";
+    $("stato-registra").textContent = muto ? "Non sento niente: controlla il microfono." : "Sto registrando.";
   }
 }
 
-// Volume vero (RMS) in decibel, da -55 a -5. La lancetta sale in fretta e scende piano, come in un VU meter.
+// Volume vero (RMS) in decibel, da -55 a -5. Le onde salgono in fretta e scendono piano.
 function misura() {
   const r = registrazione;
   if (!r) return;
@@ -263,7 +252,7 @@ function misura() {
   const volume = r.da ? Math.min(1, Math.max(0, (20 * Math.log10(rms || 1e-6) + 55) / 50)) : 0;
   if (volume > 0.02 || !r.da) r.muto = performance.now();
   r.livello += (volume - r.livello) * (volume > r.livello ? 0.3 : 0.07);
-  lancetta(r.livello);
+  onde.forza(r.livello);
   const cento = Math.round(20 * r.livello) * 5;
   if ($("livello").ariaValueNow !== String(cento)) $("livello").setAttribute("aria-valuenow", cento);
   requestAnimationFrame(misura);
@@ -275,20 +264,19 @@ function pausa() {
     r.registratore.pause();
     r.prima += performance.now() - r.da;
     r.da = 0;
-    $("stato-piastra").textContent = "In pausa.";
+    $("stato-registra").textContent = "In pausa.";
   } else {
     r.registratore.resume();
     r.da = r.muto = performance.now();
-    $("stato-piastra").textContent = "Sto registrando.";
+    $("stato-registra").textContent = "Sto registrando.";
   }
-  cassetta.gira(r.da ? 1.5 : 0);
   tasti();
 }
 
 function tasti() {
   const inPausa = registrazione !== null && !registrazione.da;
   $("registra").hidden = $("scegli").hidden = registrazione !== null;
-  $("pausa").hidden = $("ferma").hidden = registrazione === null;
+  $("pausa").hidden = $("ferma").hidden = $("contatore").hidden = registrazione === null;
   $("pausa").setAttribute("aria-pressed", String(inPausa));
   $("pausa").lastElementChild.textContent = inPausa ? "Riprendi" : "Pausa";
   $("vista-app").classList.toggle("registrando", registrazione !== null);

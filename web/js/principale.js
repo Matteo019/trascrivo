@@ -4,10 +4,10 @@ import { $, api, chiedi, messaggio, sessione } from "./comune.js";
 import { lasciaIngresso, mostraIngresso } from "./accesso.js";
 import { apriAdmin, chiudiAdmin } from "./admin.js";
 import { caricaCartelle } from "./cartelle.js";
-import { menoMovimento } from "./cassetta.js";
+import { menoMovimento } from "./onde.js";
 import { aggiornaCoda } from "./coda.js";
 import { apriLettura, chiudiLettura, correzioniAperte } from "./lettura.js";
-import { caricamentiAperti, prossimo, staRegistrando } from "./piastra.js";
+import { caricamentiAperti, prossimo, staRegistrando } from "./carica.js";
 import { aggiornaRaccolta, cercate, svuotaCestino } from "./raccolta.js";
 
 const VISTE = ["vista-ingresso", "vista-app", "vista-lettura", "vista-admin"];
@@ -15,6 +15,7 @@ let vista = "", percorso = "", puntoElenco = 0, puntoLettura = 0;
 
 function mostra(nuova) {
   for (const v of VISTE) $(v).hidden = v !== nuova;
+  $("testata").hidden = nuova === "vista-ingresso";
   // con correzioni da salvare si va via così solo se scade la sessione: restano lì, e rientrando si riprende
   if (vista === "vista-lettura" && nuova !== vista && !correzioniAperte()) chiudiLettura();
   if (vista === "vista-admin" && nuova !== vista) chiudiAdmin();
@@ -71,6 +72,7 @@ async function entra() {
   const { limiti: l, nome, email, ruolo, lingua_predefinita, conservazione_giorni } = sessione.io;
   $("chi").firstElementChild.textContent = nome || email;
   $("menu-email").textContent = email;
+  salutaChi(nome);
   $("apri-admin").hidden = ruolo !== "admin";
   document.querySelector(`[name=lingua][value=${lingua_predefinita}]`).checked = true;
   for (const g of document.querySelectorAll(".giorni")) g.textContent = conservazione_giorni;
@@ -82,6 +84,14 @@ async function entra() {
   lasciaIngresso();
   prossimo();                    // i file rimasti in attesa quando la sessione è scaduta ripartono
 }
+
+function salutaChi(nome) {
+  const adesso = new Date(), ora = adesso.getHours();
+  const saluto = ora < 13 ? "Buongiorno" : ora < 18 ? "Buon pomeriggio" : "Buonasera";
+  $("saluto").textContent = nome ? `${saluto}, ${nome.split(" ")[0]}` : saluto;
+  $("oggi").textContent = adesso.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" });
+}
+
 function esci() {
   sessione.io = null;
   puntoLettura = scrollY;
@@ -116,7 +126,7 @@ addEventListener("beforeunload", (e) => {
 $("menu").addEventListener("beforetoggle", (e) => {
   if (e.newState !== "open") return;
   const r = $("chi").getBoundingClientRect();
-  $("menu").style.top = `${r.bottom + scrollY + 8}px`;
+  $("menu").style.top = `${r.bottom + 8}px`;
   $("menu").style.left = `${Math.max(12, Math.min(r.right, innerWidth - 12) - 272)}px`;
 });
 $("apri-admin").addEventListener("click", () => $("menu").hidePopover());

@@ -18,16 +18,9 @@ export function riempi(select, scelta = select.value) {
   select.value = cartelle.some((c) => String(c.id) === String(scelta)) ? scelta : "";
 }
 
-function colora() {
-  const scelta = Number($("cartella").value);
-  $("cassetta-piastra").className = `cassetta ${scelta ? colore(scelta) : ""}`;
-}
-$("cartella").addEventListener("change", colora);
-
 export async function caricaCartelle() {
   cartelle = await api("GET", "/api/progetti");
   riempi($("cartella"));
-  colora();
   // l'elenco si rifà quando se ne salva una: quello che si sta scrivendo nelle altre resta
   const scritte = new Map([...$("elenco-cartelle").children].map((li) => [li.cartella, li.scritta()]));
   $("elenco-cartelle").replaceChildren(...cartelle.map((c) => modulo(c, scritte.get(c.id))));
@@ -88,6 +81,5 @@ $("form-cartella").addEventListener("submit", async (ev) => {
   const nuova = await prova(() => creaCartella(f.get("nome"), f.get("glossario")));
   if (!nuova) return;
   ev.target.reset();
-  $("cartella").value = nuova.id;           // il prossimo nastro è quasi sempre per la cartella appena creata
-  colora();
+  $("cartella").value = nuova.id;           // il prossimo audio è quasi sempre per la cartella appena creata
 });

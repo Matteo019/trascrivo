@@ -243,7 +243,7 @@ def test_file_della_pagina_mai_vecchi(app):
         r = c.get(file)
         assert r.status_code == 200 and r.headers["cache-control"] == "private, no-cache", file
         assert c.get(file, headers={"If-None-Match": r.headers["etag"]}).status_code == 304, file
-    font = c.get("/font/special-gothic.woff2")                 # i font non cambiano mai: restano in cache
+    font = c.get("/font/outfit.woff2")                 # i font non cambiano mai: restano in cache
     assert font.headers["content-type"] == "font/woff2" and "immutable" in font.headers["cache-control"]
     assert "immutable" not in c.get("/font/inesistente.woff2").headers["cache-control"]
 
