@@ -37,11 +37,26 @@ def analizza(percorso: Path) -> float:
     except ValueError:
         durata = 0.0
     if durata <= 0:
-        # i webm del browser spesso non hanno la durata nell'intestazione: la si misura decodificando
-        durata = _durata_decodificando(percorso)
+        # i webm del browser spesso non hanno la durata nell'intestazione: la si legge in fondo al file
+        durata = _durata_dai_pacchetti(percorso) or _durata_decodificando(percorso)
     if durata <= 0:
         raise AudioNonValido("Il file audio è vuoto.")
     return durata
+
+
+def _durata_dai_pacchetti(percorso: Path) -> float:
+    """L'ora dell'ultimo pacchetto, senza decodificare: anche con 8 ore di audio la risposta arriva in pochi secondi."""
+    try:
+        r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "packet=pts_time",
+                            "-of", "csv=p=0", str(percorso)], capture_output=True, timeout=80, check=True)
+    except subprocess.SubprocessError:
+        return 0.0
+    for riga in reversed(r.stdout[-2000:].split()[1:]):
+        try:
+            return float(riga.strip(b","))
+        except ValueError:
+            continue
+    return 0.0
 
 
 def _durata_decodificando(percorso: Path) -> float:
@@ -55,13 +70,16 @@ def _durata_decodificando(percorso: Path) -> float:
 
 def converti(sorgente: Path, destinazione: Path, normalizza: bool):
     """Qualsiasi formato ammesso -> WAV PCM 16 bit, mono, 16 kHz (il formato che usa Whisper)."""
+    # il nome definitivo solo a conversione finita: dopo un riavvio a metà non si scambia un pezzo per il file intero
+    parziale = destinazione.with_suffix(".parziale")
     filtri = ["-af", "dynaudnorm=f=250:g=15"] if normalizza else []   # voce lontana dal microfono alzata
     comando = ["ffmpeg", "-v", "error", "-nostdin", "-y", "-i", str(sorgente), "-vn", *filtri,
-               "-ac", "1", "-ar", str(FREQUENZA), "-c:a", "pcm_s16le", str(destinazione)]
+               "-ac", "1", "-ar", str(FREQUENZA), "-c:a", "pcm_s16le", "-f", "wav", str(parziale)]
     try:
-        subprocess.run(comando, capture_output=True, timeout=3600, check=True)
+        subprocess.run(comando, capture_output=True, timeout=4 * 3600, check=True)
+        parziale.replace(destinazione)
     except subprocess.SubprocessError:
-        destinazione.unlink(missing_ok=True)
+        parziale.unlink(missing_ok=True)
         raise AudioNonValido("Conversione dell'audio non riuscita.") from None
 
 

@@ -94,6 +94,9 @@ class MotoreFinto:
         for i in range(int(durata // 10)):
             yield i * 10.0, i * 10.0 + 9.0, f"{self.FRASE} {i} lunghezza {len(dati)}"
 
+    def scarica(self):
+        pass
+
 
 @pytest.fixture
 def worker(pool, cfg):

@@ -1,12 +1,13 @@
 """
 Trascrizione di un file audio con checkpoint.
 
-L'audio passa a faster-whisper con il VAD attivo (salta i silenzi), a blocchi di 10 minuti tagliati nelle
+L'audio passa a faster-whisper con il VAD attivo (salta i silenzi), a blocchi di 5 minuti tagliati nelle
 pause: così la RAM non cresce con la durata del file. I segmenti vengono scritti
 man mano nel database insieme al punto raggiunto, così un job interrotto (riavvio, crash, errore)
 riparte da lì e non dall'inizio.
 """
 
+import gc
 import logging
 import re
 import time
@@ -31,8 +32,10 @@ PAUSA_PARAGRAFO_S = 2.0
 PARAGRAFO_MAX_S = 60.0
 CHECKPOINT_OGNI_S = 3.0          # abbastanza spesso per riprendere, senza martellare il database
 # faster-whisper analizza in una volta tutto l'audio che riceve: ~60 MB di RAM per ogni minuto
-BLOCCO_S = 600
+BLOCCO_S = 300
 CERCA_PAUSA_S = 30                # il taglio cade nel punto più silenzioso degli ultimi secondi del blocco
+# si parte dalla lettura più probabile; se viene ripetitiva o poco sicura si riprova con un po' più di libertà
+TEMPERATURE = (0.0, 0.2, 0.4, 0.6)
 LINGUA_SICURA_S = 30              # parlato che basta per fidarsi della lingua riconosciuta (una finestra di Whisper)
 
 
@@ -68,9 +71,12 @@ class Motore(Protocol):
     def segmenti(self, audio: np.ndarray, lingua: str | None, glossario: str) -> Iterator[tuple[float, float, str]]:
         """Segmenti (inizio_s, fine_s, testo) relativi all'audio passato (PCM 16 bit), generati man mano."""
 
+    def scarica(self):
+        """Libera la memoria: il modello si ricarica da solo al prossimo lavoro."""
+
 
 class WhisperLocale:
-    """faster-whisper int8 su CPU. Il modello si carica una volta e resta in memoria tra i job."""
+    """faster-whisper int8 su CPU. Il modello si carica al primo job e resta finché c'è lavoro."""
 
     def __init__(self, nome_modello: str, thread: int, beam: int):
         self.nome_modello, self.thread, self.beam = nome_modello, thread, beam
@@ -90,6 +96,13 @@ class WhisperLocale:
             log.info("modello %s caricato in %.1f s", self.nome_modello, time.monotonic() - inizio)
         return self._modello
 
+    def scarica(self):
+        """Fuori dalla memoria finché non serve: sono 1-2 GB, che al resto del server fanno comodo."""
+        if self._modello is not None:
+            self._modello = None
+            gc.collect()
+            log.info("modello tolto dalla memoria: niente da trascrivere")
+
     def segmenti(self, audio, lingua, glossario):
         termini = termini_glossario(glossario)
         inizio = 0
@@ -97,7 +110,7 @@ class WhisperLocale:
             fine, da = fine_blocco(audio, inizio), inizio / FREQUENZA
             blocco = np.array(audio[inizio:fine], dtype=np.float32) / 32768.0      # in [-1, 1], come vuole Whisper
             segmenti, info = self.carica().transcribe(
-                blocco, language=lingua, beam_size=self.beam, temperature=0.0,
+                blocco, language=lingua, beam_size=self.beam, temperature=TEMPERATURE,
                 vad_filter=True, vad_parameters={"min_silence_duration_ms": 500},
                 # niente testo precedente come contesto: evita i cicli di frasi ripetute;
                 # il glossario va negli hotwords, che a differenza di initial_prompt valgono per ogni finestra

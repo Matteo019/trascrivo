@@ -4,6 +4,8 @@ import { $, el, icona, messaggio, orario, sessione } from "./comune.js";
 import { creaOnde } from "./onde.js";
 import { colore } from "./progetti.js";
 
+const PEZZO = 32 * 2 ** 20;     // un file più grande si manda a pezzi: Cloudflare ferma gli invii oltre i 100 MB
+const RIPROVE = 6;             // la linea che cade non butta via un caricamento lungo
 const QUIETE = 0.35;           // le onde quando non succede niente
 const onde = creaOnde($("livello"));
 
@@ -17,7 +19,7 @@ export const caricamentiAperti = () => coda.some((v) => !v.definitivo);
 const titoloDaNome = (nome) => nome.replace(/\.[^.]{1,5}$/, "").replace(/[_\s]+/g, " ").trim();
 
 export function accoda(file, titolo) {
-  const v = { file, titolo, stato: "attesa", registrazione: file.name === "",
+  const v = { file, titolo, stato: "attesa", mandati: 0, riprove: 0, registrazione: file.name === "",
     progetto: Number($("progetto").value) || null, lingua: document.querySelector("[name=lingua]:checked").value };
   const massimo = sessione.io?.limiti.max_mb;     // a sessione scaduta controlla il server
   if (!v.registrazione && !file.type.startsWith("audio/") && !AUDIO.test(file.name)) {
@@ -47,18 +49,41 @@ export function prossimo() {
 function invia(v) {
   const parametri = new URLSearchParams({ lingua: v.lingua });
   if (v.progetto) parametri.set("progetto", v.progetto);
+  const intero = v.file.size <= PEZZO, fine = Math.min(v.mandati + PEZZO, v.file.size);
+  if (!intero) {
+    v.carico ??= idCaso();
+    for (const [k, x] of [["carico", v.carico], ["da", v.mandati], ["totale", v.file.size]]) parametri.set(k, x);
+  }
   const xhr = new XMLHttpRequest();               // fetch non dice quanto ha già mandato
   xhr.open("POST", `/api/job?${parametri}`);
   xhr.setRequestHeader("X-CSRF", sessione.io.csrf);
   xhr.setRequestHeader("X-Titolo", encodeURIComponent(v.titolo.toWellFormed?.() ?? v.titolo));
   xhr.setRequestHeader("Content-Type", v.file.type || "application/octet-stream");
-  xhr.upload.onprogress = (e) => { v.quota = e.loaded / e.total; disegna(v); };
+  xhr.upload.onprogress = (e) => { v.quota = Math.min(1, (v.mandati + e.loaded) / v.file.size); disegna(v); };
   xhr.onloadend = () => {
     if (v.stato !== "invio") return;              // annullato
     if (xhr.status === 201) {
       document.dispatchEvent(new Event("caricato"));
       togli(v);
       return;
+    }
+    if (!intero) {
+      let ricevuti = null;
+      try { ricevuti = JSON.parse(xhr.responseText).ricevuti ?? null; } catch { /* risposta non JSON */ }
+      if (xhr.status === 202) {
+        Object.assign(v, { mandati: ricevuti, riprove: 0 });
+        invia(v);
+        return;
+      }
+      const ripreso = xhr.status === 409 && ricevuti !== null && ricevuti < v.file.size;
+      if (ripreso) v.mandati = ricevuti;
+      // l'ultimo pezzo non si rimanda da soli: il server potrebbe averlo preso, e il file entrerebbe due volte
+      if (v.riprove < RIPROVE && (ripreso || ((xhr.status === 0 || xhr.status >= 502) && fine < v.file.size))) {
+        v.riprove += 1;
+        setTimeout(() => { if (v.stato === "invio") invia(v); }, ripreso ? 0 : 1000 * 2 ** v.riprove);
+        return;
+      }
+      v.riprove = 0;
     }
     if (xhr.status === 401) {                     // sessione scaduta: riparte da solo appena si rientra
       Object.assign(v, { stato: "attesa", quota: 0 });
@@ -73,9 +98,15 @@ function invia(v) {
     disegna(v);
     prossimo();
   };
-  Object.assign(v, { xhr, stato: "invio", quota: 0 });
+  Object.assign(v, { xhr, stato: "invio", quota: v.mandati / v.file.size || 0 });
   disegna(v);
-  xhr.send(v.file);
+  xhr.send(intero ? v.file : v.file.slice(v.mandati, fine));
+}
+
+// randomUUID c'è solo in https
+function idCaso() {
+  const b = [...crypto.getRandomValues(new Uint8Array(16))].map((x) => x.toString(16).padStart(2, "0")).join("");
+  return b.replace(/(.{8})(.{4})(.{4})(.{4})(.{12})/, "$1-$2-$3-$4-$5");
 }
 
 function togli(v) {

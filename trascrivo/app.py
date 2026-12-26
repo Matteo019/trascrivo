@@ -39,6 +39,7 @@ CORREZIONE_MAX = 4 * 2**20     # byte di un testo corretto nella pagina, scritto
 SELEZIONE_MAX = 1000           # testi in una sola operazione sulla raccolta
 TOLLERANZA_S = 30              # una registrazione si ferma da sola al limite, ma può finire qualche istante dopo
 # niente script, stili o risorse esterne né inline: tutto dal servizio stesso
+CARICAMENTI_MAX = 10             # file mandati a pezzi e lasciati a metà, per utente
 CORRETTO_ALTROVE = ("Questo testo è stato corretto anche da un'altra parte. Copia le tue correzioni, "
                     "poi ricarica la pagina.")
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; "
@@ -299,10 +300,15 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
 
     @app.post("/api/job", status_code=201)
     async def carica(request: Request, lingua: str = "", progetto: int | None = None,
+                     carico: uuid.UUID | None = None, da: int = 0, totale: int = 0,
                      utente: dict = Depends(utente_corrente)):
         """
         Il corpo della richiesta è il file audio, letto a pezzi con un limite di dimensione. Il titolo arriva
         nell'intestazione X-Titolo (codificata come in un indirizzo): negli indirizzi finirebbe nei log altrui.
+
+        Un file grande arriva a pezzi, perché Cloudflare ferma gli invii oltre i 100 MB: ogni richiesta ha lo stesso
+        `carico`, scelto dalla pagina, e dice da che byte parte e quanti sono in tutto. Risponde 202 finché ne
+        mancano. Se un pezzo si perde la pagina riparte da dove dice il server (409).
         """
         lim = limiti(utente)
         titolo = formati.titolo_pulito(unquote(request.headers.get("x-titolo", "")))
@@ -312,22 +318,35 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
         if await run_in_threadpool(repo.job_creati_oggi, pool, utente) >= lim["max_job_giorno"]:
             raise HTTPException(429, f"Hai raggiunto il limite di {lim['max_job_giorno']} trascrizioni al giorno.")
         massimo = lim["max_mb"] * 2**20
-        if int(request.headers.get("content-length") or 0) > massimo:
+        if max(int(request.headers.get("content-length") or 0), totale) > massimo:
             raise HTTPException(413, f"Il file supera {lim['max_mb']} MB.")
 
         job_id = uuid.uuid4()
         destinazione = file_job(cfg, job_id)["originale"]
         temporaneo = destinazione.with_suffix(".caricamento")
-        scritti = 0
+        if carico is not None:
+            # il nome comprende l'utente: un pezzo non può finire nel file di un altro
+            temporaneo = cfg.cartella_audio / f"u{utente['id']}-{carico}.caricamento"
+            ricevuti = temporaneo.stat().st_size if temporaneo.exists() else 0
+            if da != ricevuti:
+                return JSONResponse({"detail": "Il caricamento riprende.", "ricevuti": ricevuti}, status_code=409)
+            if not ricevuti and len(list(cfg.cartella_audio.glob(f"u{utente['id']}-*"))) >= CARICAMENTI_MAX:
+                raise HTTPException(429, "Troppi caricamenti lasciati a metà: riprova tra un'ora.")
+        else:
+            da = totale = 0
+        scritti, a_meta = da, False
         try:
-            with open(temporaneo, "wb") as f:
+            with open(temporaneo, "ab" if da else "wb") as f:
                 async for pezzo in request.stream():
                     scritti += len(pezzo)
                     if scritti > massimo:
                         raise HTTPException(413, f"Il file supera {lim['max_mb']} MB.")
                     f.write(pezzo)
-            if scritti == 0:
-                raise HTTPException(400, "Il file è vuoto.")
+            if scritti == da or (carico is not None and scritti > totale):
+                raise HTTPException(400, "Il file è vuoto." if scritti == 0 else "Caricamento non valido.")
+            if scritti < totale:
+                a_meta = True
+                return JSONResponse({"ricevuti": scritti}, status_code=202)
             try:
                 durata = await run_in_threadpool(audio.analizza, temporaneo)
             except audio.AudioNonValido as exc:
@@ -340,8 +359,15 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
             if job is None:
                 destinazione.unlink(missing_ok=True)
                 raise HTTPException(404, SENZA_PROGETTO)
+        except ClientDisconnect:
+            if carico is not None:             # il pezzo interrotto si rifà intero, quelli prima restano
+                a_meta = True
+                with open(temporaneo, "ab") as f:
+                    f.truncate(da)
+            raise
         finally:
-            temporaneo.unlink(missing_ok=True)
+            if not a_meta:
+                temporaneo.unlink(missing_ok=True)
         log.info("job %s: in coda", job_id)
         return job
 

@@ -113,11 +113,11 @@ def carica() -> Config:
     return Config(
         database_url=_testo("DATABASE_URL"),
         cartella_dati=Path(_testo("CARTELLA_DATI", "data")).resolve(),
-        modello=_scelta("WHISPER_MODELLO", "small", MODELLI),
+        modello=_scelta("WHISPER_MODELLO", "large-v3-turbo", MODELLI),
         lingua=_scelta("WHISPER_LINGUA", "it", LINGUE),
         # di solito i logici sono il doppio dei fisici: Whisper rende meglio sui core fisici
         thread=_intero("WHISPER_THREAD", max(1, core // 2), minimo=1),
-        beam=_intero("WHISPER_BEAM", 1, minimo=1),
+        beam=_intero("WHISPER_BEAM", 5, minimo=1),
         normalizza_audio=_booleano("AUDIO_NORMALIZZA", True),
         max_mb=_intero("LIMITE_MB", 100, minimo=1),
         max_minuti=_intero("LIMITE_MINUTI", 180, minimo=1),

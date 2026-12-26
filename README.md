@@ -58,7 +58,7 @@ docker compose exec web python -m trascrivo crea-admin tua@email.it
 Poi nella dashboard di Cloudflare (Zero Trust → Networks → Tunnels → il tuo tunnel → *Published
 application*): sottodominio a scelta, **Service URL `http://trascrivo-web:8000`**, path vuoto.
 
-Al primo avvio il worker scarica il modello (circa 0,5 GB per `small`) nel volume `modelli`; dopo non si
+Al primo avvio il worker scarica il modello (circa 1,6 GB per `large-v3-turbo`) nel volume `modelli`; dopo non si
 collega più a internet.
 
 ### Aggiornamenti
@@ -89,9 +89,9 @@ Tutte le impostazioni sono in [.env.example](.env.example). Le principali:
 | Variabile | Default | |
 |---|---|---|
 | `POSTGRES_PASSWORD` | — | obbligatoria, solo lettere e numeri (`openssl rand -hex 32`) |
-| `WHISPER_MODELLO` | `small` | `small`, `medium`, `large-v3-turbo`, `large-v3` |
+| `WHISPER_MODELLO` | `large-v3-turbo` | `small`, `medium`, `large-v3-turbo`, `large-v3` |
 | `WHISPER_LINGUA` | `it` | `it`, `en`, `auto` |
-| `WHISPER_THREAD` / `WHISPER_BEAM` | metà dei core / `1` | velocità contro precisione |
+| `WHISPER_THREAD` / `WHISPER_BEAM` | metà dei core / `5` | velocità contro precisione |
 | `LIMITE_MB` / `LIMITE_MINUTI` / `LIMITE_JOB_GIORNO` | 100 / 180 / 20 | limiti predefiniti per utente; l'admin può cambiarli per persona |
 | `CONSERVAZIONE_GIORNI` | 7 | dopo quanti giorni si cancella un testo che l'utente non ha conservato |
 | `ACCESSI_CHIUSI` | vuoto | ore in cui non si può entrare, ora italiana: `0-9` = da mezzanotte alle 9. Chi è già collegato continua |
@@ -108,7 +108,7 @@ docker compose run --rm -v "$PWD/prova.mp3:/tmp/prova.mp3:ro" worker \
 ```
 
 Stampa tempo, RTF (tempo di calcolo diviso durata dell'audio) e RAM di picco per ogni combinazione. Per la RAM
-che userà davvero il worker aggiungi `--secondi 600`: è la durata di un blocco.
+che userà davvero il worker aggiungi `--secondi 300`: è la durata di un blocco.
 
 ## Uso
 

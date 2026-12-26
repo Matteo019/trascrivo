@@ -41,6 +41,7 @@ def elimina_audio(cfg: Config, job_id):
 
 PULIZIA_OGNI_S = 3600
 DRIVE_RIPROVA_S = 60       # il drive non risponde: intanto le trascrizioni vanno avanti
+RIPOSO_DOPO_S = 300        # senza lavoro da un po': il modello esce dalla memoria
 ORFANI_DOPO_S = 3600       # un file senza job attivo più vecchio di così è un avanzo (upload interrotto, crash)
 
 
@@ -130,6 +131,7 @@ class Worker:
     def ciclo(self):
         """Esegue job finché ce ne sono, poi aspetta una notifica (o 5 s, per sicurezza)."""
         self.avvio()
+        ultimo = time.monotonic()
         with psycopg.connect(self.cfg.database_url, autocommit=True) as ascolto:
             ascolto.execute(f"LISTEN {CANALE_CODA}")
             while not self.fermati.is_set():
@@ -137,7 +139,10 @@ class Worker:
                     self.pulisci()
                 portato = self.porta_sul_drive()
                 if self.esegui_uno() or portato:
+                    ultimo = time.monotonic()
                     continue
+                if time.monotonic() - ultimo >= RIPOSO_DOPO_S:
+                    self.motore.scarica()
                 for _ in ascolto.notifies(timeout=5, stop_after=1):
                     pass
 
@@ -148,7 +153,7 @@ def main(cfg: Config, pool: ConnectionPool):
     except (AttributeError, OSError):
         pass
     motore = pipeline.WhisperLocale(cfg.modello, cfg.thread, cfg.beam)
-    motore.carica()       # all'avvio, non al primo job: l'utente non aspetta il caricamento
+    motore.carica()       # già all'avvio: un modello nuovo si scarica adesso, non mentre qualcuno aspetta
     w = Worker(pool, cfg, motore)
     signal.signal(signal.SIGTERM, lambda *_: w.fermati.set())
     log.info("worker pronto: modello %s, %d thread, beam %d", cfg.modello, cfg.thread, cfg.beam)

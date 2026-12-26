@@ -51,7 +51,7 @@ services:
         condition: service_started
     healthcheck:
       disable: true
-    # Whisper medium int8 sta in ~2-3 GB; i limiti tengono liberi CPU e RAM per gli altri servizi
+    # Whisper large-v3-turbo int8 sta in ~2-2,5 GB; i limiti tengono liberi CPU e RAM per gli altri servizi
     mem_limit: ${WORKER_RAM:-4g}
     cpus: ${WORKER_CPU:-3}
     stop_grace_period: 10s

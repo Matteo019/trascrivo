@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import uuid
 import wave
 
 import pytest
@@ -180,3 +181,63 @@ def test_testo_salvato_nel_database(utenti, worker, pool):
     assert utenti["anna"].delete(f"/api/job/{job}").status_code == 200
     with pool.connection() as c:
         assert c.execute("SELECT count(*) AS n FROM job").fetchone()["n"] == 0
+
+
+def pezzo(c, carico, da, totale, contenuto, **altro):
+    return c.carica(contenuto, carico=carico, da=da, totale=totale, **altro)
+
+
+def test_file_grande_mandato_a_pezzi(utenti, cfg):
+    anna, bruno, uno = utenti["anna"], utenti["bruno"], str(uuid.uuid4())
+    r = pezzo(anna, uno, 0, 9, b"dura")
+    assert r.status_code == 202 and r.json() == {"ricevuti": 4} and anna.get("/api/job").json() == []
+    # un pezzo perso o mandato due volte: il server dice da dove riprendere e non rovina quello che ha
+    for da in (0, 7):
+        r = pezzo(anna, uno, da, 9, b"xxxx")
+        assert r.status_code == 409 and r.json()["ricevuti"] == 4
+    assert pezzo(bruno, uno, 4, 9, b"altro").json()["ricevuti"] == 0            # lo stesso codice, ma di un altro
+    r = pezzo(anna, uno, 4, 9, b" 3000", titolo="Otto ore")
+    assert r.status_code == 201 and r.json()["durata_s"] == 3000                # uniti: «dura 3000»
+    assert [f.name for f in cfg.cartella_audio.iterdir()] == [f"{r.json()['id']}.in"]
+    assert (cfg.cartella_audio / f"{r.json()['id']}.in").read_bytes() == b"dura 3000"
+
+
+def test_pezzi_fuori_misura(utenti, cfg):
+    anna, uno = utenti["anna"], str(uuid.uuid4())
+    assert pezzo(anna, uno, 0, 6 * 2**20, b"x").status_code == 413               # si sa subito che non ci sta
+    assert pezzo(anna, uno, 0, 3, b"xxxx").status_code == 400                   # più lungo di quanto dichiarato
+    assert pezzo(anna, "../../etc/passwd", 0, 9, b"x").status_code == 422
+    assert list(cfg.cartella_audio.iterdir()) == []
+    for _ in range(10):
+        assert pezzo(anna, str(uuid.uuid4()), 0, 9, b"x").status_code == 202
+    assert pezzo(anna, str(uuid.uuid4()), 0, 9, b"x").status_code == 429
+
+
+def test_pezzo_interrotto(app, utenti, cfg):
+    """Cade la linea a metà del secondo pezzo: il primo resta, e si riprende da lì."""
+    anna, uno = utenti["anna"], str(uuid.uuid4())
+    pezzo(anna, uno, 0, 9, b"dura")
+    cookie = "; ".join(f"{c.name}={c.value}" for c in anna.http.cookies.jar)
+    scope = {"type": "http", "http_version": "1.1", "method": "POST", "scheme": "http", "path": "/api/job",
+             "query_string": f"carico={uno}&da=4&totale=9".encode(),
+             "headers": [(b"cookie", cookie.encode()), (b"x-csrf", anna.csrf.encode())], "client": ("1.2.3.4", 5)}
+    arrivi = iter([{"type": "http.request", "body": b" 30", "more_body": True}, {"type": "http.disconnect"}])
+
+    async def ricevi():
+        return next(arrivi)
+
+    async def manda(_messaggio):
+        pass
+
+    asyncio.run(app(scope, ricevi, manda))
+    assert pezzo(anna, uno, 0, 9, b"dura").json()["ricevuti"] == 4
+    assert pezzo(anna, uno, 4, 9, b" 3000").status_code == 201
+
+
+def test_modello_fuori_dalla_memoria_quando_non_serve(pool, cfg, worker, monkeypatch):
+    from trascrivo import worker as modulo
+    monkeypatch.setattr(modulo, "RIPOSO_DOPO_S", 0)
+    scaricato = []
+    worker.motore.scarica = lambda: (scaricato.append(1), worker.fermati.set())
+    worker.ciclo()
+    assert scaricato
