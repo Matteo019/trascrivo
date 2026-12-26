@@ -20,7 +20,8 @@ def _log():
     # librerie chiacchierone: richieste HTTP del download del modello, dettagli interni di Whisper
     for nome in ("httpx", "httpx2", "huggingface_hub", "faster_whisper", "urllib3"):
         logging.getLogger(nome).setLevel(logging.WARNING)
-    # i log di accesso di uvicorn sono spenti (log_level warning): niente percorsi né IP nei log
+    # i log di accesso di uvicorn sono spenti (log_level warning): niente percorsi né IP di chi usa il servizio.
+    # L'unico IP che si scrive è quello degli accessi non riusciti (app.py), per il controllo di sicurezza del server
 
 
 def main(argv: list[str]) -> int:

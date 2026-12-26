@@ -18,10 +18,13 @@ domestico, e il ruolo di chi lo usa rispetto alle persone registrate.]
 
 ## 2. Cosa fa il servizio
 
-Permette agli utenti invitati di caricare un file audio, o di registrarlo dal browser, e di ottenerne la
+Permette agli utenti invitati di caricare file audio, o di registrarli dal browser, e di ottenerne la
 trascrizione in testo. La trascrizione avviene **sul server del titolare**, con un modello di riconoscimento
 vocale eseguito in locale (Whisper). Audio e testo **non vengono inviati a servizi di trascrizione o di
 intelligenza artificiale di terzi**.
+
+I testi finiti restano in una raccolta personale, dove l'utente può leggerli, correggerli, ordinarli in
+cartelle, cercarli e scaricarli. Nella raccolta può importare anche file di testo (.txt) che ha già.
 
 ## 3. Quali dati trattiamo
 
@@ -29,14 +32,21 @@ intelligenza artificiale di terzi**.
 |---|---|---|
 | Email, nome, password (salvata solo come hash Argon2) | Creare e proteggere l'account | Finché l'account esiste [definire la cancellazione degli account inattivi] |
 | File audio caricati o registrati | Fare la trascrizione | **Cancellati appena la trascrizione è terminata**, anche in caso di errore o annullamento |
-| Testo della trascrizione | Permettere all'utente di scaricarlo | **[7] giorni**, oppure meno se l'utente lo elimina prima con il pulsante "Elimina" |
-| Dati del job (stato, date, durata dell'audio, lingua, progetto, eventuale errore tecnico) | Gestire la coda e l'assistenza | Come il testo; i job falliti o annullati per [7] giorni |
-| Glossario dei progetti (parole scritte dall'utente) | Migliorare il riconoscimento dei termini tecnici | Finché l'utente non elimina il progetto |
+| Testo delle trascrizioni, anche parziale durante il lavoro, con le correzioni dell'utente; testo dei file .txt importati | Permettere all'utente di leggerlo, correggerlo, cercarlo e scaricarlo | **[7] giorni**, che l'utente può prolungare, oppure **senza scadenza** se sceglie "Conserva"; meno se lo elimina prima con il pulsante "Elimina" |
+| Titolo del testo (proposto dal nome del file, modificabile) | Riconoscere e cercare i testi | Come il testo |
+| Dati del job (stato, date, durata dell'audio, lingua, cartella, eventuale errore tecnico) | Gestire la coda e l'assistenza | Come il testo; i job falliti o annullati per [7] giorni |
+| Cartelle: nome e glossario (parole scritte dall'utente) | Ordinare i testi e migliorare il riconoscimento dei termini tecnici | Finché l'utente non elimina la cartella |
 | Cookie tecnico di sessione | Tenere l'utente collegato | Fino all'uscita o a [7] giorni |
 | Impronte (hash) di indirizzo IP ed email dei tentativi di accesso falliti | Proteggere gli account da tentativi ripetuti | 24 ore |
+| Indirizzo IP in chiaro dei tentativi di accesso falliti, nei log tecnici del server | Accorgersi di chi prova a entrare senza averne diritto | Finché restano negli ultimi 15 MB di log, poi si cancellano da soli [indicare all'incirca quanto tempo è] |
 
-Il nome originale dei file caricati **non viene salvato**. I log tecnici del servizio contengono solo
-identificativi dei job, mai il testo trascritto, i nomi dei file o le email.
+Il nome di un file caricato **viene salvato come titolo** del testo, senza l'estensione: l'utente può
+cambiarlo quando vuole. I log tecnici del servizio contengono identificativi interni e l'indirizzo IP dei
+tentativi di accesso falliti, mai testi, titoli, nomi dei file, parole cercate o email.
+
+Nel browser dell'utente, oltre al cookie di sessione, restano soltanto tre preferenze: se è collegato, se
+vuole gli avvisi a fine lavoro e in che ordine vuole vedere i testi. Gli avvisi li crea la pagina stessa,
+senza passare da servizi esterni, e non contengono titoli né testi.
 
 Non usiamo cookie di profilazione, strumenti di analisi o pubblicità. I dati non vengono usati per
 addestrare modelli né per altri scopi.
@@ -60,22 +70,23 @@ per account e trascrizioni; legittimo interesse alla sicurezza (art. 6.1.f) per 
   prima di inoltrarlo al server. Cloudflare non conserva i contenuti come parte del servizio, ma è un
   fornitore che tratta i dati in transito. [Verificare con il consulente le condizioni contrattuali (DPA) e
   i trasferimenti extra UE.]
-- **L'amministratore del servizio** vede l'elenco degli utenti e lo stato dei job (data, durata, esito), ma
-  l'interfaccia **non gli mostra il testo** delle trascrizioni degli altri utenti. Ha accesso tecnico al
-  server e quindi, in linea di principio, ai dati memorizzati. [Descrivere le misure organizzative adottate.]
+- **L'amministratore del servizio** vede l'elenco degli utenti e lo stato dei job (data, durata, esito), ma il
+  servizio **non gli mostra titoli, testi e cartelle** degli altri utenti. Ha accesso tecnico al server e
+  quindi, in linea di principio, ai dati memorizzati. [Descrivere le misure organizzative adottate.]
 - Nessun altro destinatario. I dati non vengono venduti né ceduti.
 
 ## 7. Dove sono i dati
 
 Su un server fisico del titolare in Italia ([città]), in un database PostgreSQL e in una cartella
 temporanea per l'audio. [Indicare le misure di sicurezza: cifratura del disco, backup e loro conservazione,
-aggiornamenti.]
+aggiornamenti. Se si fanno backup, dire per quanto tempo vi resta un testo che l'utente ha eliminato.]
 
 ## 8. I tuoi diritti
 
 Puoi chiedere accesso, rettifica, cancellazione, limitazione, portabilità e opporti al trattamento,
-scrivendo a [email]. Puoi cancellare in autonomia una trascrizione con il pulsante "Elimina". Hai diritto
-di proporre reclamo al Garante per la protezione dei dati personali (www.garanteprivacy.it).
+scrivendo a [email]. Puoi correggere, scaricare e cancellare i tuoi testi in autonomia; dopo aver premuto
+"Elimina" hai qualche secondo per ripensarci, poi la cancellazione è definitiva. Hai diritto di proporre
+reclamo al Garante per la protezione dei dati personali (www.garanteprivacy.it).
 
 ## 9. Avvertenze
 

@@ -134,7 +134,7 @@ def trascrivi(motore: Motore, audio: np.ndarray, lingua: str, glossario: str, gi
     ultimo_salvataggio = time.monotonic()
     precedente = segmenti[-1][2] if segmenti else ""
     for a, b, testo in motore.segmenti(audio[inizio_campione:], None if lingua == "auto" else lingua, glossario):
-        a, b = a + da_secondi, b + da_secondi
+        a, b = round(float(a) + da_secondi, 2), round(float(b) + da_secondi, 2)
         if testo and not inventato(testo) and testo != precedente:   # niente cicli di frasi uguali
             segmenti.append((a, b, testo))
             da_salvare.append((a, b, testo))
@@ -147,20 +147,24 @@ def trascrivi(motore: Motore, audio: np.ndarray, lingua: str, glossario: str, gi
     return segmenti
 
 
-def _ora(secondi: float) -> str:
+def ora(secondi: float) -> str:
     s = int(secondi)
     return f"{s // 3600:02d}:{s % 3600 // 60:02d}:{s % 60:02d}"
 
 
-def formatta(segmenti: list[Segmento]) -> str:
-    """Testo finale: paragrafi separati dalle pause, ognuno con l'ora d'inizio."""
-    paragrafi: list[tuple[float, list[str]]] = []
-    fine_prec = None
-    for a, b, testo in segmenti:
-        nuovo = (not paragrafi or a - fine_prec >= PAUSA_PARAGRAFO_S or a - paragrafi[-1][0] >= PARAGRAFO_MAX_S)
-        if nuovo:
-            paragrafi.append((a, [testo]))
-        else:
-            paragrafi[-1][1].append(testo)
+def paragrafi(segmenti: list[Segmento]) -> list[list[Segmento]]:
+    """Segmenti raggruppati in paragrafi: si va a capo nelle pause, o dopo un minuto."""
+    gruppi: list[list[Segmento]] = []
+    fine_prec = 0.0
+    for s in segmenti:
+        a, b, _ = s
+        if not gruppi or a - fine_prec >= PAUSA_PARAGRAFO_S or a - gruppi[-1][0][0] >= PARAGRAFO_MAX_S:
+            gruppi.append([])
+        gruppi[-1].append(s)
         fine_prec = b
-    return "".join(f"[{_ora(a)}] {' '.join(testi)}\n\n" for a, testi in paragrafi)
+    return gruppi
+
+
+def formatta(segmenti: list[Segmento]) -> str:
+    """Testo finale: ogni paragrafo con l'ora d'inizio."""
+    return "".join(f"[{ora(p[0][0])}] {' '.join(t for _, _, t in p)}\n\n" for p in paragrafi(segmenti))

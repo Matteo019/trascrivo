@@ -67,6 +67,7 @@ class Config:
     durata_sessione_ore: int
     ip_da_cloudflare: bool = False
     giorni_invito: int = 7
+    max_testi_giorno: int = 100     # file .txt importati nella raccolta
 
     @property
     def cartella_audio(self) -> Path:
@@ -95,6 +96,7 @@ def carica() -> Config:
         max_mb=_intero("LIMITE_MB", 100, minimo=1),
         max_minuti=_intero("LIMITE_MINUTI", 180, minimo=1),
         max_job_giorno=_intero("LIMITE_JOB_GIORNO", 20, minimo=1),
+        max_testi_giorno=_intero("LIMITE_TESTI_GIORNO", 100, minimo=1),
         giorni_conservazione=_intero("CONSERVAZIONE_GIORNI", 7, minimo=1),
         cookie_sicuro=_booleano("COOKIE_SICURO", True),
         durata_sessione_ore=_intero("SESSIONE_ORE", 24 * 7, minimo=1),

@@ -1,5 +1,6 @@
 """Coda con priorità, annullamento, riavvio con job a metà, cancellazione dell'audio."""
 
+import asyncio
 import logging
 import wave
 
@@ -139,6 +140,32 @@ def test_audio_non_valido_rifiutato(utenti):
 def test_limite_dimensione(utenti):
     r = utenti["anna"].carica(b"x" * (6 * 2**20))
     assert r.status_code == 413
+
+
+def test_limite_durata(utenti):
+    """Una registrazione si ferma da sola a 60 minuti: qualche secondo in più non la fa rifiutare."""
+    assert utenti["anna"].carica(b"dura 3625").status_code == 201
+    assert utenti["anna"].carica(b"dura 3660").status_code == 413
+
+
+def test_caricamento_annullato_a_meta(app, utenti, cfg):
+    """Il browser chiude il collegamento mentre manda il file: non resta niente sul server e nessun errore nei log."""
+    anna = utenti["anna"]
+    cookie = "; ".join(f"{c.name}={c.value}" for c in anna.http.cookies.jar)
+    scope = {"type": "http", "http_version": "1.1", "method": "POST", "scheme": "http", "path": "/api/job", "query_string": b"",
+             "headers": [(b"cookie", cookie.encode()), (b"x-csrf", anna.csrf.encode())], "client": ("1.2.3.4", 5)}
+    arrivi = iter([{"type": "http.request", "body": b"x" * 5000, "more_body": True}, {"type": "http.disconnect"}])
+    risposte = []
+
+    async def ricevi():
+        return next(arrivi)
+
+    async def manda(messaggio):
+        risposte.append(messaggio)
+
+    asyncio.run(app(scope, ricevi, manda))
+    assert risposte[0]["status"] == 400
+    assert [p for p in cfg.cartella_dati.rglob("*") if p.is_file()] == [] and anna.get("/api/job").json() == []
 
 
 def test_testo_salvato_nel_database(utenti, worker, pool):

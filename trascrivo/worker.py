@@ -1,7 +1,7 @@
 """
 Worker della coda: un job alla volta, prima per priorità poi per ordine di arrivo.
 Gira in un processo separato dal web (stesso codice, comando `python -m trascrivo worker`).
-Nei log solo ID dei job: mai testo trascritto né nomi di file.
+Nei log solo ID dei job: mai testo trascritto né titoli o nomi di file.
 """
 
 import logging
@@ -91,7 +91,7 @@ class Worker:
                 self.motore, dati, job["lingua"], job["glossario"] or "",
                 gia_fatti=repo.segmenti_salvati(self.pool, jid), da_secondi=job["avanzamento_s"],
                 salva=lambda nuovi, punto: repo.salva_checkpoint(self.pool, jid, nuovi, punto))
-            if repo.completa(self.pool, jid, pipeline.formatta(segmenti), self.cfg.giorni_conservazione):
+            if repo.completa(self.pool, jid, pipeline.formatta(segmenti), segmenti, self.cfg.giorni_conservazione):
                 log.info("job %s: completato", jid)
             else:                                           # annullato proprio alla fine
                 log.info("job %s: annullato", jid)

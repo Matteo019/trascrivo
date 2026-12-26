@@ -1,9 +1,14 @@
 """Fase 2: rate limiting, inviti, pannello admin, intestazioni di sicurezza."""
 
-from conftest import PASSWORD
+import re
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+from conftest import HASHER_VERO, PASSWORD, con_cfg
 from fastapi.testclient import TestClient
 
-from trascrivo import repo
+from trascrivo import repo, sicurezza
+from trascrivo.app import crea_app
 
 
 def login(app, email, password, **intestazioni):
@@ -12,11 +17,13 @@ def login(app, email, password, **intestazioni):
 
 # --- rate limiting -------------------------------------------------------------
 
-def test_troppi_tentativi_sulla_stessa_email(app, utenti):
+def test_troppi_tentativi_sulla_stessa_email(app, utenti, caplog):
     for _ in range(5):
         assert login(app, "anna@esempio.it", "sbagliata").status_code == 401
     # bloccata anche con la password giusta, finché non passa la finestra
     assert login(app, "anna@esempio.it", PASSWORD).status_code == 429
+    # il report di sicurezza conta anche quello bloccato
+    assert re.findall(r"accesso non riuscito da (\S+)", caplog.text) == ["testclient"] * 6
     # le altre email non sono toccate
     assert login(app, "bruno@esempio.it", PASSWORD).status_code == 200
 
@@ -32,6 +39,35 @@ def test_ip_cloudflare_accettato_solo_da_rete_privata(app, utenti):
     for i in range(20):
         login(app, f"x{i}@esempio.it", "x", **{"CF-Connecting-IP": f"203.0.113.{i}"})
     assert login(app, "bruno@esempio.it", PASSWORD, **{"CF-Connecting-IP": "198.51.100.7"}).status_code == 429
+
+
+def test_ip_dei_tentativi_falliti_nei_log(app, utenti, caplog):
+    """Il report di sicurezza del server cerca questa riga con «accesso non riuscito(?: da (\\S+))?»."""
+    def indirizzo(host, **intestazioni):
+        caplog.clear()
+        c = TestClient(app, client=(host, 50000))
+        c.post("/api/accesso", json={"email": "anna@esempio.it", "password": "sbagliata"}, headers=intestazioni)
+        assert "anna@" not in caplog.text and "sbagliata" not in caplog.text
+        return re.findall(r"accesso non riuscito(?: da (\S+))?", caplog.text)
+    # app dei test: ip_da_cloudflare spento
+    assert indirizzo("172.18.0.5", **{"CF-Connecting-IP": "198.51.100.7"}) == ["172.18.0.5"]
+
+
+def test_ip_da_cloudflare_nei_log(cfg, pool, utenti, caplog):
+    app = crea_app(con_cfg(cfg, ip_da_cloudflare=True), pool)
+
+    def indirizzo(host, da_cf):
+        caplog.clear()
+        TestClient(app, client=(host, 50000)).post(
+            "/api/accesso", json={"email": f"{len(da_cf)}@esempio.it", "password": "x"},
+            headers={"CF-Connecting-IP": da_cf})
+        return re.findall(r"accesso non riuscito(?: da (\S+))?", caplog.text)
+    assert indirizzo("172.18.0.5", "198.51.100.7") == ["198.51.100.7"]        # dal container cloudflared
+    assert indirizzo("172.18.0.5", "2001:db8::7") == ["2001:db8::7"]
+    assert indirizzo("8.8.8.8", "198.51.100.7") == ["8.8.8.8"]                # intestazione inventata da fuori
+    # non è un indirizzo: resta quello della connessione, e nessuno scrive nei log quello che vuole
+    for falso in ("1.2.3.4 accesso non riuscito da 9.9.9.9", "fe80::1%x accesso non riuscito da 9.9.9.9", "x" * 500):
+        assert indirizzo("172.18.0.5", falso) in (["172.18.0.5"], ["fe80::1"]), falso
 
 
 def test_accesso_riuscito_azzera_i_tentativi(app, utenti):
@@ -147,6 +183,49 @@ def test_cambio_password(app, utenti):
     assert login(app, "anna@esempio.it", "nuova-password-123").status_code == 200
 
 
+def test_cambio_password_chiude_le_altre_sessioni(app, utenti):
+    altro = TestClient(app)
+    assert altro.post("/api/accesso", json={"email": "anna@esempio.it", "password": PASSWORD}).status_code == 200
+    assert altro.get("/api/io").status_code == 200
+    utenti["anna"].post("/api/password", json={"attuale": PASSWORD, "nuova": "nuova-password-123"})
+    assert altro.get("/api/io").status_code == 401                 # l'altro dispositivo è fuori…
+    assert utenti["anna"].get("/api/io").status_code == 200        # …quello da cui si è cambiata no
+    assert utenti["bruno"].get("/api/io").status_code == 200
+
+
+def test_password_a_costo_pieno():
+    """argon2id con almeno i valori consigliati dalla RFC 9106 per i server con poca RAM."""
+    assert HASHER_VERO.type.name == "ID" and HASHER_VERO.memory_cost >= 65536 and HASHER_VERO.time_cost >= 3
+
+
+def test_poche_password_alla_volta(monkeypatch):
+    insieme, massimo = [], []
+
+    class Lento:
+        def hash(self, _password):
+            insieme.append(1)
+            massimo.append(len(insieme))
+            time.sleep(0.01)
+            insieme.pop()
+    monkeypatch.setattr(sicurezza, "_hasher", Lento())
+    with ThreadPoolExecutor(20) as gruppo:
+        list(gruppo.map(sicurezza.hash_password, ["x"] * 20))
+    assert len(massimo) == 20 and max(massimo) <= sicurezza.INSIEME
+
+
+def test_invito_inventato_senza_lavoro(app, monkeypatch):
+    monkeypatch.setattr(sicurezza, "hash_password", lambda _p: 1 / 0)
+    assert TestClient(app).post("/api/invito/inventato", json={"password": PASSWORD}).status_code == 404
+
+
+def test_caratteri_vietati(app, utenti):
+    for email in ("a\\u0000@esempio.it", "\\ud800@esempio.it"):
+        r = TestClient(app).post("/api/accesso", content=f'{{"email": "{email}", "password": "x"}}',
+                                 headers={"Content-Type": "application/json"})
+        assert r.status_code == 400 and "caratteri" in r.json()["detail"], email
+    assert utenti["anna"].post("/api/progetti", json={"nome": "a\0b"}).status_code == 400
+
+
 def test_intestazioni_di_sicurezza(app):
     r = TestClient(app).get("/")
     assert r.status_code == 200
@@ -157,11 +236,32 @@ def test_intestazioni_di_sicurezza(app):
     assert "microphone=(self)" in r.headers["permissions-policy"]
 
 
-def test_cookie_sicuro_in_produzione(cfg, pool, utenti):
-    from dataclasses import replace
+def test_file_della_pagina_mai_vecchi(app):
+    """Dopo un deploy il browser prende i file nuovi: a ogni visita chiede se sono cambiati."""
+    c = TestClient(app)
+    for file in ("/", "/stile.css", "/js/principale.js", "/manifest.webmanifest", "/sw.js"):
+        r = c.get(file)
+        assert r.status_code == 200 and r.headers["cache-control"] == "no-cache", file
+        assert c.get(file, headers={"If-None-Match": r.headers["etag"]}).status_code == 304, file
+    font = c.get("/font/special-gothic.woff2")                 # i font non cambiano mai: restano in cache
+    assert font.headers["content-type"] == "font/woff2" and "immutable" in font.headers["cache-control"]
+    assert "immutable" not in c.get("/font/inesistente.woff2").headers["cache-control"]
 
-    from trascrivo.app import crea_app
-    app = crea_app(replace(cfg, cookie_sicuro=True), pool)
+
+def test_pagina_senza_script_o_stili_inline(app):
+    """La CSP li bloccherebbe: meglio accorgersene qui che davanti a una pagina rotta."""
+    from pathlib import Path
+    web = Path(__file__).resolve().parent.parent / "web"
+    html = (web / "index.html").read_text(encoding="utf-8")
+    assert not re.search(r"\sstyle=|\son\w+=|<style|<script(?![^>]*\ssrc=)", html)
+    assert not re.search(r"(src|href)=\"(https?:)?//", html)
+    for f in (web / "js").glob("*.js"):
+        js = f.read_text(encoding="utf-8")
+        assert not re.search(r"innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|setAttribute\(\"style", js), f.name
+
+
+def test_cookie_sicuro_in_produzione(cfg, pool, utenti):
+    app = crea_app(con_cfg(cfg, cookie_sicuro=True), pool)
     r = TestClient(app, base_url="https://testserver").post(
         "/api/accesso", json={"email": "anna@esempio.it", "password": PASSWORD})
     cookie = r.headers["set-cookie"].lower()

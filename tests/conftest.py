@@ -6,12 +6,15 @@ Whisper e ffmpeg sono finti: i test controllano coda, permessi e file, non la qu
 """
 
 import os
+import re
 import uuid
 from dataclasses import replace
+from urllib.parse import quote
 
 import numpy as np
 import psycopg
 import pytest
+from argon2 import PasswordHasher
 from fastapi.testclient import TestClient
 
 from trascrivo import audio, db, repo, sicurezza
@@ -20,6 +23,10 @@ from trascrivo.config import Config
 from trascrivo.worker import Worker
 
 PASSWORD = "password-di-prova-123"
+# i test creano centinaia di password: a costo minimo. Quello vero lo controlla test_password_a_costo_pieno
+HASHER_VERO = sicurezza._hasher
+sicurezza._hasher = PasswordHasher(time_cost=1, memory_cost=8, parallelism=1)
+sicurezza._HASH_FINTO = sicurezza._hasher.hash("x")
 
 
 @pytest.fixture(scope="session")
@@ -65,11 +72,12 @@ def cfg(url_db, tmp_path):
 
 @pytest.fixture(autouse=True)
 def ffprobe_finto(monkeypatch):
-    """Ogni upload «dura» 120 s, salvo i corpi che iniziano con NOAUDIO."""
+    """Ogni upload «dura» 120 s, o quanto dice il corpo («dura 3625»). Quelli che iniziano con NOAUDIO non sono audio."""
     def analizza(percorso):
         if percorso.read_bytes().startswith(b"NOAUDIO"):
             raise audio.AudioNonValido("Il file non è un audio leggibile.")
-        return 120.0
+        m = re.fullmatch(rb"dura (\d+)", percorso.read_bytes())
+        return float(m[1]) if m else 120.0
     monkeypatch.setattr(audio, "analizza", analizza)
 
 
@@ -117,14 +125,33 @@ class Cliente:
             return getattr(self.http, metodo)(url, **kw)
         return chiama
 
-    def carica(self, contenuto=b"audio-finto", **parametri):
+    def carica(self, contenuto=b"audio-finto", titolo="", **parametri):
         return self.post("/api/job", params=parametri, content=contenuto,
-                         headers={"Content-Type": "audio/ogg"})
+                         headers={"Content-Type": "audio/ogg", "X-Titolo": quote(titolo)})
+
+    def importa(self, contenuto="appunti di prova", titolo="", **parametri):
+        dati = contenuto.encode() if isinstance(contenuto, str) else contenuto
+        return self.post("/api/testi", params=parametri, content=dati,
+                         headers={"Content-Type": "text/plain", "X-Titolo": quote(titolo)})
+
+
+    def correggi(self, job_id, **dati):
+        """Come la pagina: prima legge il testo, poi rimanda le correzioni con la versione da cui è partita."""
+        versione = self.get(f"/api/job/{job_id}/righe").json().get("versione")
+        return self.put(f"/api/job/{job_id}/testo", json={"versione": versione, **dati})
 
 
 @pytest.fixture
 def app(cfg, pool):
     return crea_app(cfg, pool)
+
+
+@pytest.fixture
+def job_completato_di_anna(utenti, worker):
+    job = utenti["anna"].carica(titolo="Lezione 3 – perché la derivata").json()["id"]
+    worker.avvio()
+    worker.esegui_uno()
+    return job
 
 
 @pytest.fixture

@@ -1,12 +1,13 @@
 # Trascrizioni — servizio web (trascrivo)
 
 Servizio web di **sola trascrizione in differita**, ospitato su un server di casa. Si accede su invito,
-si carica un file audio (o si registra dal microfono del browser), il file entra in una coda, un worker lo
-trascrive **in locale** con Whisper e si scarica il `.txt`.
+si caricano uno o più file audio (o si registra dal microfono del browser), i file entrano in una coda, un
+worker li trascrive **in locale** con Whisper e i testi finiti entrano in una raccolta personale: lì si
+leggono, si correggono, si ordinano in cartelle e si scaricano.
 
 **Audio e testo non vanno mai a servizi di trascrizione o di AI di terzi.** L'audio viene cancellato appena
-la trascrizione è finita; il testo dopo un numero di giorni configurabile (7 di default) o subito, con un
-pulsante.
+la trascrizione è finita; il testo dopo un numero di giorni configurabile (7 di default), a meno che non lo
+si conservi, o subito, con un pulsante.
 
 Progetto personale, licenza MIT, fornito così com'è.
 
@@ -31,12 +32,14 @@ Browser ─HTTPS─> Cloudflare Tunnel ─> web (FastAPI) ──> PostgreSQL <�
                                         └──── volume dati: audio temporaneo ┘
 ```
 
-- **web**: pagine e API, login con sessioni, upload in streaming con limiti, pannello admin.
+- **web**: pagine e API, login con sessioni, upload in streaming con limiti, pannello admin. La pagina è
+  fatta di HTML, CSS e moduli JavaScript (`web/`), senza framework né passaggi di build.
 - **worker**: un job alla volta (prima quelli dell'admin, poi in ordine di arrivo). Converte l'audio con
   ffmpeg, lo trascrive con il VAD attivo e salva un checkpoint ogni pochi secondi: dopo un riavvio
   riprende da dove era. Lavora a blocchi di 10 minuti tagliati nelle pause, quindi la RAM non cresce con la
   durata del file. Ogni ora cancella i dati scaduti e gli eventuali file audio rimasti.
-- **db**: PostgreSQL 17 con utenti, sessioni, inviti, progetti e glossari, job e testi.
+- **db**: PostgreSQL 17 con utenti, sessioni, inviti, cartelle con il loro glossario (tabella `progetti`), job
+  e testi. Le migrazioni in `trascrivo/migrazioni/` si applicano da sole all'avvio.
 - Nessuna porta è aperta sull'host: si arriva al servizio solo dal tunnel di Cloudflare.
 
 ## Installazione sul server
@@ -58,17 +61,26 @@ application*): sottodominio a scelta, **Service URL `http://trascrivo-web:8000`*
 Al primo avvio il worker scarica il modello (circa 0,5 GB per `small`) nel volume `modelli`; dopo non si
 collega più a internet.
 
-### Aggiornamenti automatici
+### Aggiornamenti
+
+A mano, sul server:
+
+```bash
+cd ~/trascrivo && git pull --ff-only && docker compose up -d --build
+```
 
 `.github/workflows/deploy.yml` a ogni push su `main`:
 
 1. esegue test e lint su GitHub, con un PostgreSQL di prova;
-2. sul **runner self-hosted** del server ricostruisce e riavvia lo stack, ricollega il tunnel e aspetta che
-   il servizio risponda.
+2. se nel repository c'è la variabile `DEPLOY_AUTOMATICO` = `1`, sul **runner self-hosted** del server
+   ricostruisce e riavvia lo stack, ricollega il tunnel e aspetta che il servizio risponda.
 
 Il deploy legge i segreti da `~/trascrivo/.env` sul server (o dal percorso nella variabile di repository
 `TRASCRIVO_ENV_FILE`): il `.env` non va mai su GitHub. Il workflow non parte con le pull request, perché
 il runner esegue codice sul server. Il runner deve essere registrato per questo repository.
+
+Se un aggiornamento porta una migrazione nuova, prima conviene fare un backup del database (il comando è in
+[Limiti noti](#limiti-noti)): le migrazioni vanno solo avanti.
 
 ## Configurazione (`.env`)
 
@@ -81,7 +93,8 @@ Tutte le impostazioni sono in [.env.example](.env.example). Le principali:
 | `WHISPER_LINGUA` | `it` | `it`, `en`, `auto` |
 | `WHISPER_THREAD` / `WHISPER_BEAM` | metà dei core / `1` | velocità contro precisione |
 | `LIMITE_MB` / `LIMITE_MINUTI` / `LIMITE_JOB_GIORNO` | 100 / 180 / 20 | limiti predefiniti per utente; l'admin può cambiarli per persona |
-| `CONSERVAZIONE_GIORNI` | 7 | dopo quanti giorni si cancella il testo |
+| `LIMITE_TESTI_GIORNO` | 100 | file `.txt` importati al giorno da ogni utente (2 MB l'uno al massimo) |
+| `CONSERVAZIONE_GIORNI` | 7 | dopo quanti giorni si cancella un testo che l'utente non ha conservato |
 | `COOKIE_SICURO` | 1 | **1 in produzione** (HTTPS); 0 solo per provare in locale su `http://` |
 | `WORKER_RAM` / `WORKER_CPU` | 4g / 3 | limiti del worker, per lasciare risorse agli altri servizi; con `small` bastano 2g |
 
@@ -99,22 +112,39 @@ che userà davvero il worker aggiungi `--secondi 600`: è la durata di un blocco
 
 ## Uso
 
-- **Utente**: carica un file (opus/ogg, mp3, wav, m4a, webm) o registra dal microfono, scegli lingua e
-  progetto (il glossario del progetto aiuta Whisper con i termini tecnici), segui la coda e scarica il
-  `.txt`. Il pulsante *Elimina* cancella subito testo e dati del job.
-- **Admin** (pulsante *Amministrazione*): crea link di invito monouso (da mandare alla persona: il servizio
-  non invia email), disattiva utenti, imposta limiti per utente, vede la coda di tutti con i soli
-  metadati, cambia le priorità, annulla i job. L'admin **non vede il testo** delle trascrizioni altrui.
+- **Trascrivere**: trascina o scegli uno o più file (opus/ogg, mp3, wav, m4a, webm), oppure registra dal
+  microfono, con pausa e indicatore di livello. Scegli lingua e cartella: il glossario della cartella aiuta
+  Whisper con i termini tecnici. Nella coda vedi la tua posizione e, durante il lavoro, il testo che cresce.
+- **Raccolta**: tutti i testi finiti, con data, durata, parole, dimensione e scadenza. Si cercano nel titolo
+  e nel contenuto, si ordinano e si filtrano per cartella. Se ne possono scegliere più di uno da spostare,
+  conservare, eliminare o scaricare in uno `.zip`. Anche i `.txt` che hai già si possono importare.
+- **Lettura**: titolo modificabile, tempi nel margine, ricerca, copia, correzione del testo e download in
+  `.txt` (con o senza tempi), `.docx`, `.srt` e `.vtt`.
+- **Scadenza**: *Conserva* toglie la scadenza a un testo, *Tieni altri 7 giorni* la rimanda, *Elimina* lo
+  cancella subito insieme ai dati del job (per 8 secondi si può annullare).
+- **Avvisi**: a fine lavoro cambia il titolo della scheda e, se li attivi dal menu, arriva una notifica del
+  browser. Serve che la pagina resti aperta. Sul telefono la pagina si può installare come un'app.
+- **Admin** (voce *Amministrazione* del menu): crea link di invito monouso (da mandare alla persona: il
+  servizio non invia email), disattiva utenti, imposta limiti per utente, vede la coda di tutti con i soli
+  metadati, cambia le priorità, annulla i job. L'admin **non vede titoli, testi e cartelle** degli altri.
 
 ## Sicurezza e privacy
 
 - Password con Argon2id; sessioni salvate nel database come impronte; cookie `__Host-` `Secure`,
-  `HttpOnly`, `SameSite=Strict`; token CSRF su ogni modifica.
-- Limite ai tentativi di accesso falliti: 5 per email e 20 per IP ogni 15 minuti.
-- Ogni richiesta su job o progetti di un altro utente risponde 404, anche con ID inventati (verificato dai
-  test).
+  `HttpOnly`, `SameSite=Strict`; token CSRF su ogni modifica. Cambiare la password scollega gli altri
+  dispositivi.
+- Limite ai tentativi di accesso falliti: 5 per email e 20 per IP ogni 15 minuti. Le password si calcolano due
+  alla volta: molti accessi insieme aspettano, senza riempire la memoria.
+- Una richiesta oltre 64 KB si ferma subito. Audio, `.txt` e correzioni hanno limiti loro e si leggono solo
+  dopo aver controllato chi li manda.
+- Ogni richiesta su job, testi o cartelle di un altro utente risponde 404, anche con ID inventati. In una
+  selezione mista si lavora solo sui testi propri (verificato dai test).
+- Titoli e parole cercate non passano mai negli indirizzi delle richieste; il contenuto dei file importati
+  si mostra come testo e non viene mai interpretato.
 - Intestazioni: CSP senza risorse esterne né script inline, niente iframe, `no-referrer`, HSTS.
-- Log solo con ID dei job: niente testo, nomi di file, email o IP.
+- Log solo con ID: niente testi, titoli, nomi di file, parole cercate o email. L'unico indirizzo IP è
+  quello degli accessi non riusciti (`accesso non riuscito da …`), per il controllo di sicurezza del server.
+  Docker tiene al massimo 15 MB di log per servizio.
 - Nessuna telemetria; il modello si carica dal volume senza connettersi a Hugging Face.
 - Bozze di [informativa privacy](docs/informativa-privacy.md) e [termini d'uso](docs/termini-uso.md):
   **da far controllare a una persona competente** prima della pubblicazione.
@@ -126,7 +156,7 @@ che userà davvero il worker aggiungi `--secondi 600`: è la durata di un blocco
 - **Upload limitato dalla banda di casa** e dal limite di **100 MB per richiesta** di Cloudflare Tunnel
   (piano gratuito): un'ora in opus o mp3 ci sta, un WAV lungo no.
 - Nessuna email: gli inviti si mandano a mano.
-- Nessun backup automatico del database (i testi scadono comunque). Se serve:
+- Nessun backup automatico del database: i testi **conservati** esistono solo lì. A mano:
   `docker exec trascrivo-db pg_dump -U trascrivo trascrivo | gzip > backup.sql.gz`
 
 ## Sviluppo e test
@@ -138,24 +168,29 @@ ruff check trascrivo tests strumenti
 ```
 
 I test usano un PostgreSQL vero (database temporaneo creato e distrutto) e un Whisper finto. Coprono:
-priorità della coda, annullamento da admin, isolamento tra utenti, ripresa dopo un riavvio, cancellazione
-dell'audio, pulizia dei dati scaduti, log senza testo, rate limiting, inviti, permessi admin, intestazioni.
+priorità della coda, annullamento da admin, isolamento tra utenti (anche nelle selezioni di più testi), CSRF,
+raccolta (cartelle, importazione, ricerca, conservazione, zip), correzione del testo, formati da scaricare,
+ripresa dopo un riavvio, cancellazione dell'audio, pulizia dei dati scaduti, log senza testo, rate limiting,
+inviti, permessi admin, intestazioni.
 
 ## Stato
 
 | | Stato |
 |---|---|
 | Rimozione di riassunti, chat, Wikipedia, provider cloud, tempo reale, audio di sistema | ✅ fatto |
-| PostgreSQL: utenti, progetti, job, testi, checkpoint | ✅ fatto |
+| PostgreSQL: utenti, cartelle, job, testi, checkpoint | ✅ fatto |
 | Coda con priorità admin, un worker, ripresa dopo un riavvio | ✅ fatto |
 | Upload con controllo del contenuto, registrazione dal microfono, glossario | ✅ fatto |
 | Login, sessioni, CSRF, rate limiting, intestazioni di sicurezza | ✅ fatto |
 | Inviti, pannello admin, limiti per utente, cambio password | ✅ fatto |
+| Raccolta dei testi: cartelle, conservazione, importazione di `.txt`, ricerca, operazioni su più testi | ✅ fatto |
+| Lettura e correzione del testo, download in `.txt`, `.docx`, `.srt`, `.vtt` | ✅ fatto |
+| Grafica nuova, caricamento di più file, pausa, testo in diretta, avvisi a fine lavoro | ✅ fatto |
 | Cancellazione dell'audio, scadenza del testo, pulizia automatica, log senza contenuti | ✅ fatto |
 | Avvisi in pagina, bozze di informativa e termini | ✅ fatto (bozze da far controllare) |
-| Docker, deploy automatico dal runner, collegamento al tunnel | ✅ fatto |
+| Docker, collegamento al tunnel | ✅ fatto |
+| Deploy automatico dal runner | ✅ pronto, si attiva con `DEPLOY_AUTOMATICO` e un runner registrato |
 | Benchmark `small`/`medium` sul server | ⏳ da lanciare sul server |
-| Route nella dashboard di Cloudflare, `COOKIE_SICURO=1` | ⏳ da fare a mano (vedi Installazione) |
-| Grafica della pagina principale | ⏳ da rifare, da decidere insieme |
+| Route nella dashboard di Cloudflare, `COOKIE_SICURO=1` | ✅ fatto (a mano, vedi Installazione) |
 | Upload a pezzi per file oltre 100 MB | 💡 possibile miglioramento |
 | Backup automatico del database | 💡 possibile miglioramento |

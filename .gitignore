@@ -17,6 +17,7 @@ data/
 *.webm
 *.txt
 !requirements*.txt
+!web/font/OFL.txt
 
 # Python
 .venv/

@@ -10,7 +10,8 @@ Ultimo aggiornamento: [data]
 ## 1. Il servizio
 
 Trascrizioni è un servizio privato, gestito da [nome], che trascrive in testo file audio caricati dagli
-utenti. È gratuito, fornito "così com'è", senza garanzie di disponibilità, continuità o accuratezza.
+utenti e tiene i testi in una raccolta personale, dove si possono importare anche file .txt. È gratuito,
+fornito "così com'è", senza garanzie di disponibilità, continuità o accuratezza.
 [Valutare con il consulente limitazioni di responsabilità ammesse.]
 
 ## 2. Accesso
@@ -31,20 +32,22 @@ Puoi caricare solo registrazioni che hai il diritto di registrare e trascrivere.
 - non caricare contenuti illeciti né dati particolari (salute, opinioni politiche, ecc.) di altre persone
   senza una base giuridica valida.
 
-Sei responsabile di come usi le trascrizioni ottenute.
+Le stesse regole valgono per i file di testo che importi. Sei responsabile di come usi i testi ottenuti.
 
 ## 4. Limiti
 
 Ogni utente ha limiti di dimensione e durata per file e di numero di file al giorno, indicati nella pagina.
+Anche i file .txt importati hanno un limite di dimensione (2 MB l'uno) e di numero al giorno ([100]).
 Le trascrizioni avvengono **una alla volta**: nei momenti di maggiore uso i file restano in coda. Le
 richieste dell'amministratore possono avere la precedenza.
 
 ## 5. Conservazione
 
-L'audio viene cancellato appena la trascrizione è terminata. Il testo resta disponibile per [7] giorni,
-poi viene cancellato automaticamente: **scaricalo per tempo**. Puoi eliminarlo prima con il pulsante
-"Elimina". Il servizio non è un archivio e non conserva copie di sicurezza delle trascrizioni
-[verificare la politica di backup].
+L'audio viene cancellato appena la trascrizione è terminata. Un testo, trascritto o importato, resta
+disponibile per [7] giorni, poi viene cancellato automaticamente: **scaricalo per tempo**, oppure premi
+"Conserva" e resterà finché non lo elimini tu [o finché esiste l'account: definire]. Puoi eliminarlo prima
+con il pulsante "Elimina". Il servizio non è un archivio e non fa copie di sicurezza dei testi, nemmeno di
+quelli conservati: **tieni una tua copia** di ciò che ti serve [verificare la politica di backup].
 
 ## 6. Qualità delle trascrizioni
 

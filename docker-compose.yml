@@ -7,12 +7,20 @@
 # nome fisso: lo stesso stack (e gli stessi volumi) da qualsiasi cartella, anche dal runner GitHub
 name: trascrivo
 
+# registri: al massimo 15 MB per servizio, poi i più vecchi si cancellano da soli
+x-registri: &registri
+  driver: json-file
+  options:
+    max-size: "5m"
+    max-file: "3"
+
 services:
   web:
     build: .
     image: trascrivo:latest
     container_name: trascrivo-web
     restart: unless-stopped
+    logging: *registri
     env_file: ${ENV_FILE:-.env}
     environment:
       DATABASE_URL: postgresql://trascrivo:${POSTGRES_PASSWORD:?imposta POSTGRES_PASSWORD in .env}@db:5432/trascrivo
@@ -29,6 +37,7 @@ services:
     container_name: trascrivo-worker
     command: ["python", "-m", "trascrivo", "worker"]
     restart: unless-stopped
+    logging: *registri
     env_file: ${ENV_FILE:-.env}
     environment:
       DATABASE_URL: postgresql://trascrivo:${POSTGRES_PASSWORD}@db:5432/trascrivo
@@ -52,6 +61,7 @@ services:
     image: postgres:17-alpine
     container_name: trascrivo-db
     restart: unless-stopped
+    logging: *registri
     environment:
       POSTGRES_USER: trascrivo
       POSTGRES_DB: trascrivo

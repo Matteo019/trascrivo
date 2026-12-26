@@ -1,0 +1,265 @@
+// La raccolta: tutti i testi finiti, trascritti qui o importati. Cartelle, ricerca, ordine, conservazione e
+// operazioni su più testi insieme.
+
+import { $, api, chiedi, data, disegnaElenco, el, giorniRimasti, giorno, icona, messaggio, minuti, parole, peso, PUNTO, semplice, sessione, testiInTutto, tondo, zitto } from "./comune.js";
+import { cartelle, colore, creaCartella, nomeCartella } from "./cartelle.js";
+import { apriScarica, apriScaricaInsieme } from "./scarica.js";
+
+const RIPENSAMENTO = 8000;         // tempo per annullare un'eliminazione
+let testi = null;                  // null = non ancora arrivati dal server
+let mostrata = "tutte";            // cartella mostrata: "tutte", "nessuna" oppure un ID
+let trovati = null;                // risultati della ricerca, ID -> pezzo di testo; null = nessuna ricerca
+let freschi = new Set();           // appena arrivati
+let cestino = null;                // { ids, timer }: eliminati, ma si può ancora tornare indietro
+const scelti = new Set();
+let ultimo = null;                 // ultima casella toccata, per scegliere una fila con Maiusc
+
+export const titoloDi = (t) => t.titolo || "Senza titolo";
+export const testo = (id) => testi?.find((t) => t.id === id);
+export const cartellaMostrata = () => (typeof mostrata === "number" ? mostrata : null);
+// le parole cercate, per ritrovarle evidenziate aprendo un risultato
+export const cercate = (id) => (trovati?.get(id) ? $("cerca").value.trim() : "");
+
+// restituisce gli ID appena arrivati
+export async function aggiornaRaccolta() {
+  let nuovi;
+  try { nuovi = await api("GET", "/api/testi"); } catch (e) { messaggio(e.message); return new Set(); }
+  if (!sessione.io) return new Set();
+  const arrivati = freschi = new Set(testi ? nuovi.map((t) => t.id).filter((id) => !testo(id)) : []);
+  testi = nuovi;
+  if (trovati) await cerca();
+  else disegna();
+  freschi = new Set();
+  return arrivati;
+}
+
+// --- elenco -----------------------------------------------------------------------------------
+
+const istante = (iso) => (iso ? Date.parse(iso) : Infinity);
+const ORDINI = {
+  recenti: (a, b) => istante(b.creato_il) - istante(a.creato_il),
+  vecchi: (a, b) => istante(a.creato_il) - istante(b.creato_il),
+  titolo: (a, b) => titoloDi(a).localeCompare(titoloDi(b), "it", { numeric: true }),
+  durata: (a, b) => (b.durata_s ?? -1) - (a.durata_s ?? -1),
+  parole: (a, b) => b.parole - a.parole,
+  scadenza: (a, b) => (istante(a.testo_scade_il) - istante(b.testo_scade_il)) || 0,     // i conservati in fondo
+};
+$("ordina").value = localStorage.getItem("ordine") in ORDINI ? localStorage.getItem("ordine") : "recenti";
+$("ordina").addEventListener("change", () => { localStorage.setItem("ordine", $("ordina").value); disegna(); });
+
+const presenti = () => (testi ?? []).filter((t) => !cestino?.ids.includes(t.id));
+const inCartella = (t, c) => c === "tutte" || (t.progetto_id ?? "nessuna") === c;
+const visibili = () => presenti().filter((t) => inCartella(t, mostrata) && (!trovati || trovati.has(t.id))).sort(ORDINI[$("ordina").value]);
+
+function disegna() {
+  if (!testi) return;
+  disegnaLinguette();
+  const righe = visibili();
+  for (const id of scelti) if (!righe.some((t) => t.id === id)) scelti.delete(id);      // non si agisce su quello che non si vede
+  disegnaElenco($("testi"), righe, (t) => [t, trovati?.get(t.id), $("cerca").value, colore(t.progetto_id), nomeCartella(t.progetto_id)], riga);
+  const somma = (campo) => righe.reduce((s, t) => s + t[campo], 0);
+  $("conteggio").textContent = [testiInTutto(righe.length), parole(somma("parole")), peso(somma("dimensione"))].join(", ");
+  $("riga-elenco").hidden = !righe.length;
+  const vuota = !presenti().length;
+  $("raccolta-vuota").hidden = !vuota;
+  $("nessun-testo").hidden = vuota || righe.length > 0;
+  $("nessun-testo").textContent = trovati ? `Nessun testo con «${$("cerca").value.trim()}»${mostrata === "tutte" ? "" : " in questa cartella"}.` : "Questa cartella è vuota.";
+  for (const n of ["form-cerca", "filtro-cartelle"]) $(n).hidden = vuota && !trovati;
+  disegnaScelta();
+}
+
+function riga(t) {
+  const nome = titoloDi(t), cartella = nomeCartella(t.progetto_id), rimasti = t.testo_scade_il && giorniRimasti(t.testo_scade_il);
+  const estratto = trovati?.get(t.id);
+  const durata = t.importato ? [".txt"] : minuti(t.durata_s).split(" ");
+  const titolo = el("a", { class: "titolo", href: `#testo=${t.id}`, "data-azione": "apri" }, ...evidenzia(nome));
+  const dettagli = el("p", { class: "dettagli" }, cartella && el("b", {}, cartella), cartella && PUNTO, data(t.creato_il),
+    el("span", { class: "solo-stretto" }, PUNTO, durata.join("\u00a0"), PUNTO, parole(t.parole), PUNTO, peso(t.dimensione)), PUNTO,
+    rimasti ? el("span", { class: rimasti.giorni <= 1 ? "urgente" : null, title: `Scade ${giorno(t.testo_scade_il)}` }, rimasti.testo) : "conservato");
+  return el("li", { class: `${colore(t.progetto_id)}${freschi.has(t.id) ? " fresco" : ""}` }, el("div", { class: "dorso" },
+    el("label", { class: "scelta" }, el("input", { type: "checkbox", "aria-label": `Scegli «${nome}»`, "data-azione": "scegli" })),
+    el("div", { class: "corpo" }, titolo, dettagli,
+      estratto && el("p", { class: "estratto" }, ...evidenzia(estratto))),
+    el("p", { class: "misura" }, parole(t.parole), el("br"), peso(t.dimensione)),
+    el("p", { class: "durata" }, durata[0], durata[1] && el("small", {}, durata[1])),
+    el("div", { class: "azioni" },
+      el("button", { class: `conserva${rimasti ? "" : " si"}`, type: "button", "data-azione": "conserva", title: rimasti ? "Non farlo scadere" : `Fai scadere tra ${sessione.io.conservazione_giorni} giorni`,
+        "aria-label": rimasti ? `Conserva «${nome}»` : `Conservato: fai scadere «${nome}»`, onclick: () => conserva([t], Boolean(rimasti)) },
+      icona("chiuso"), el("span", {}, rimasti ? "Conserva" : "Conservato")),
+      tondo("scarica", `Scarica «${nome}»`, "scarica", () => apriScarica(t)),
+      tondo("cestino", `Elimina «${nome}»`, "elimina", () => elimina([t])))));
+}
+
+function evidenzia(t) {
+  const parole_ = semplice($("cerca").value.trim());
+  const i = trovati && parole_ ? semplice(t).indexOf(parole_) : -1;
+  return i < 0 ? [t] : [t.slice(0, i), el("mark", {}, t.slice(i, i + parole_.length)), t.slice(i + parole_.length)];
+}
+
+// --- cartelle e ricerca ---------------------------------------------------------------------------
+
+function disegnaLinguette() {
+  if (typeof mostrata === "number" && !nomeCartella(mostrata)) mostrata = "tutte";
+  const quanti = (c) => presenti().filter((t) => inCartella(t, c)).length;
+  const voci = [["tutte", "Tutti"], ...cartelle.map((c) => [c.id, c.nome])];
+  if (cartelle.length && (quanti("nessuna") || mostrata === "nessuna")) voci.push(["nessuna", "Senza cartella"]);
+  const firma = JSON.stringify([voci.map((v) => [...v, quanti(v[0])]), mostrata]);
+  if ($("filtro-cartelle").firma === firma) return;
+  $("filtro-cartelle").firma = firma;
+  const fuoco = $("filtro-cartelle").contains(document.activeElement);
+  $("filtro-cartelle").replaceChildren(...voci.map(([id, nome]) => el("button", { type: "button", "aria-pressed": String(id === mostrata), class: colore(id),
+    onclick: () => { mostrata = id; disegna(); } }, id === "tutte" ? null : el("i"), nome, el("small", {}, String(quanti(id))))));
+  if (fuoco) $("filtro-cartelle").querySelector("[aria-pressed=true]").focus();
+}
+
+let attesa = 0;
+async function cerca() {
+  clearTimeout(attesa);
+  const parole_ = $("cerca").value.trim();
+  if (parole_.length < 2) {
+    trovati = null;
+  } else {
+    let risultati;
+    try { risultati = await api("POST", "/api/testi/cerca", { parole: parole_ }); } catch (e) { messaggio(e.message); return; }
+    if ($("cerca").value.trim() !== parole_) return;        // nel frattempo si è scritto altro
+    trovati = new Map(risultati.map((r) => [r.id, r.estratto]));
+  }
+  disegna();
+}
+$("cerca").addEventListener("input", () => { clearTimeout(attesa); attesa = setTimeout(cerca, 250); });
+$("form-cerca").addEventListener("submit", (ev) => { ev.preventDefault(); cerca(); });
+
+// --- scelta di più testi --------------------------------------------------------------------------------
+
+function disegnaScelta() {
+  for (const li of $("testi").children) {
+    const si = scelti.has(li.dataset.id);
+    li.classList.toggle("scelto", si);
+    li.querySelector("[data-azione=scegli]").checked = si;
+  }
+  const n = scelti.size, quante = $("testi").children.length;
+  $("scegli-tutti").checked = n > 0 && n === quante;
+  $("scegli-tutti").indeterminate = n > 0 && n < quante;
+  $("quanti").textContent = String(n).padStart(3, "0");
+  $("quanti-voce").textContent = n === 1 ? "1 testo scelto" : `${n} testi scelti`;
+  $("barra-scelta").hidden = n === 0;
+  $("vista-app").classList.toggle("con-scelta", n > 0);
+  const conservati = n > 0 && sceltiOra().every((t) => !t.testo_scade_il);
+  $("scelta-conserva").replaceChildren(icona(conservati ? "aperto" : "chiuso"), conservati ? "Fai scadere" : "Conserva");
+}
+
+const sceltiOra = () => visibili().filter((t) => scelti.has(t.id));
+
+function scegli(ids, si) {
+  for (const id of ids) scelti[si ? "add" : "delete"](id);
+  disegnaScelta();
+}
+
+$("testi").addEventListener("click", (e) => {
+  if (e.target.dataset.azione !== "scegli") return;
+  const righe = [...$("testi").children], qui = righe.indexOf(e.target.closest("li"));
+  const da = e.shiftKey ? righe.findIndex((li) => li.dataset.id === ultimo) : -1;
+  ultimo = righe[qui].dataset.id;
+  scegli(righe.slice(da < 0 ? qui : Math.min(da, qui), Math.max(da, qui) + 1).map((li) => li.dataset.id), e.target.checked);
+});
+$("scegli-tutti").addEventListener("change", (e) => scegli(visibili().map((t) => t.id), e.target.checked));
+$("scelta-niente").addEventListener("click", () => { scegli([...scelti], false); $("scegli-tutti").focus({ preventScroll: true }); });
+$("scelta-sposta").addEventListener("click", () => sposta(sceltiOra()));
+$("scelta-conserva").addEventListener("click", () => { const t = sceltiOra(); conserva(t, t.some((x) => x.testo_scade_il)); });
+$("scelta-scarica").addEventListener("click", () => apriScaricaInsieme(sceltiOra()));
+$("scelta-elimina").addEventListener("click", () => elimina(sceltiOra()));
+
+document.addEventListener("keydown", (e) => {
+  if ($("vista-app").hidden || document.querySelector("dialog[open]")) return;
+  if (e.target.matches("input:not([type=checkbox]), textarea, select, [contenteditable]")) return;
+  if (e.key === "z" && (e.ctrlKey || e.metaKey) && cestino) { e.preventDefault(); ripesca(); }
+  if (!scelti.size) return;
+  if (e.key === "Escape") scegli([...scelti], false);
+  if (e.key === "Delete") elimina(sceltiOra());
+});
+
+// --- operazioni, usate anche dalla pagina di lettura: true se sono andate --------------------------------------
+
+async function prova(percorso, lista, corpo) {
+  try {
+    return await api("POST", `/api/testi/${percorso}`, { ids: lista.map((t) => t.id), ...corpo });
+  } catch (e) {
+    messaggio(e.message === "Non trovato." ? "Non ci sono più: sono scaduti o già eliminati." : e.message);
+    aggiornaRaccolta();
+    return null;
+  }
+}
+
+export async function conserva(lista, sempre) {
+  const cambiati = await prova("conserva", lista, { sempre });
+  if (!cambiati) return false;
+  for (const c of cambiati) for (const t of [testo(c.id), ...lista]) if (t?.id === c.id) t.testo_scade_il = c.testo_scade_il;
+  disegna();
+  const uno = cambiati.length === 1;
+  messaggio(sempre ? (uno ? "Conservato: non scade più." : `${testiInTutto(cambiati.length)} conservati: non scadono più.`)
+    : `${uno ? "Scade" : "Scadono"} ${giorno(cambiati[0].testo_scade_il)}.`);
+  return true;
+}
+
+export async function mettiIn(lista, progetto) {
+  const spostati = await prova("sposta", lista, { progetto });
+  if (!spostati) return false;
+  for (const s of spostati) for (const t of [testo(s.id), ...lista]) if (t?.id === s.id) t.progetto_id = progetto;
+  scelti.clear();
+  disegna();
+  const dove = progetto ? `in «${nomeCartella(progetto)}»` : "fuori dalle cartelle";
+  messaggio(spostati.length === 1 ? `Spostato ${dove}.` : `${testiInTutto(spostati.length)} spostati ${dove}.`);
+  return true;
+}
+
+function sposta(lista) {
+  const vai = async (progetto) => { if (await mettiIn(lista, progetto)) $("dialogo-sposta").close(); };
+  $("sposta-titolo").textContent = lista.length === 1 ? `Sposta «${titoloDi(lista[0])}»` : `Sposta ${testiInTutto(lista.length)}`;
+  $("sposta-dove").replaceChildren(...[...cartelle.map((c) => [c.id, c.nome]), [null, "Fuori dalle cartelle"]].map(([id, nome]) =>
+    el("li", {}, el("button", { type: "button", class: colore(id), onclick: () => vai(id) }, el("i"), nome))));
+  $("errore-sposta").textContent = "";
+  $("form-sposta").reset();
+  $("form-sposta").onsubmit = async (ev) => {
+    ev.preventDefault();
+    try { await vai((await creaCartella(new FormData(ev.target).get("nome"))).id); } catch (e) { $("errore-sposta").textContent = e.message; }
+  };
+  $("dialogo-sposta").showModal();
+}
+
+// Dopo la conferma i testi spariscono dalla pagina; la richiesta al server parte dopo qualche secondo, o subito se
+// si lascia la pagina.
+export async function elimina(lista) {
+  const uno = lista.length === 1;
+  if (!await chiedi(uno ? `Eliminare «${titoloDi(lista[0])}»?` : `Eliminare ${testiInTutto(lista.length)}?`,
+    `${uno ? "Il testo si cancella" : "I testi si cancellano"} dal server. Hai ${RIPENSAMENTO / 1000} secondi per ripensarci, poi non si recupera più niente.`, "Elimina")) return false;
+  svuotaCestino();
+  cestino = { ids: lista.map((t) => t.id), timer: setTimeout(svuotaCestino, RIPENSAMENTO) };
+  disegna();
+  messaggio(uno ? "Eliminato." : `${testiInTutto(lista.length)} eliminati.`, "Annulla", ripesca, RIPENSAMENTO);
+  return true;
+}
+
+function ripesca() {
+  clearTimeout(cestino?.timer);
+  cestino = null;
+  disegna();
+  messaggio("Niente è stato eliminato.");
+}
+
+export async function svuotaCestino() {
+  if (!cestino) return;
+  const { ids, timer } = cestino;
+  clearTimeout(timer);
+  zitto();
+  cestino = null;
+  testi &&= testi.filter((t) => !ids.includes(t.id));
+  try { await api("POST", "/api/testi/elimina", { ids }, true); } catch (e) {
+    if (e.message !== "Non trovato.") messaggio(`Non eliminati. ${e.message}`);
+    aggiornaRaccolta();
+  }
+}
+addEventListener("pagehide", svuotaCestino);
+document.addEventListener("visibilitychange", () => { if (document.hidden) svuotaCestino(); else if (testi && sessione.io) aggiornaRaccolta(); });
+
+// se una cartella è stata eliminata i suoi testi ne sono usciti: lo sa il server
+document.addEventListener("cartelle", () => (testi?.some((t) => t.progetto_id && !nomeCartella(t.progetto_id)) ? aggiornaRaccolta() : disegna()));

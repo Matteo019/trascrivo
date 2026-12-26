@@ -4,150 +4,374 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>Trascrizioni</title>
-<link rel="stylesheet" href="style.css">
-<script src="app.js" defer></script>
+<meta name="theme-color" content="#DB3727" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#761814" media="(prefers-color-scheme: dark)">
+<title>Trascrivo</title>
+<link rel="icon" href="icone/icona.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icone/icona-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" href="font/special-gothic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="font/special-gothic-expanded-one.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="stile.css">
+<script type="module" src="js/principale.js"></script>
 </head>
 <body>
-<header class="testata">
-  <span class="marchio" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/></svg></span>
-  <span class="nome">trascrizioni</span>
-  <span class="spazio"></span>
-  <button id="apri-admin" class="btn fantasma" hidden>Amministrazione</button>
-  <button id="chi" class="btn fantasma" hidden title="Account"></button>
-  <button id="esci" class="btn fantasma" hidden>Esci</button>
-</header>
 
-<main>
-  <!-- accesso -->
-  <section id="vista-accesso" class="pannello stretto" hidden>
-    <h1>Accedi</h1>
-    <p class="tenue">Il servizio è accessibile solo su invito.</p>
-    <form id="form-accesso">
-      <label>Email <input type="email" name="email" autocomplete="username" required></label>
-      <label>Password <input type="password" name="password" autocomplete="current-password" required></label>
-      <button class="btn primario" type="submit">Accedi</button>
-      <p class="errore" id="errore-accesso" role="alert"></p>
-    </form>
-  </section>
+<!-- disegni usati più volte -->
+<svg class="riserva" width="0" height="0" aria-hidden="true" focusable="false">
+  <defs>
+    <clipPath id="taglio-finestra"><rect x="215" y="257" width="574" height="150" rx="75"/></clipPath>
+    <clipPath id="taglio-quadrante"><rect width="240" height="116" rx="6"/></clipPath>
+    <g id="denti"><rect x="-5" y="-37" width="10" height="16" rx="2"/><rect x="-5" y="21" width="10" height="16" rx="2"/></g>
+    <symbol id="i-registra" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="currentColor"/></symbol>
+    <symbol id="i-pausa" viewBox="0 0 24 24"><path d="M5 4h5v16H5zM14 4h5v16h-5z" fill="currentColor"/></symbol>
+    <symbol id="i-avanti" viewBox="0 0 24 24"><path d="M6 3.5v17L21 12z" fill="currentColor"/></symbol>
+    <symbol id="i-ferma" viewBox="0 0 24 24"><path d="M5 5h14v14H5z" fill="currentColor"/></symbol>
+    <symbol id="i-carica" viewBox="0 0 24 24"><path d="M12 2.5l7 8h-4.5V16h-5v-5.5H5zM4 18.5h16V22H4z" fill="currentColor"/></symbol>
+    <symbol id="i-scarica" viewBox="0 0 24 24"><path d="M12 16l7-8h-4.5V2.5h-5V8H5zM4 18.5h16V22H4z" fill="currentColor"/></symbol>
+    <symbol id="i-cestino" viewBox="0 0 24 24"><path d="M9 2h6l1 2.5h5V8H3V4.5h5zM5 9.5h14L17.8 22H6.2z" fill="currentColor"/></symbol>
+    <symbol id="i-matita" viewBox="0 0 24 24"><path d="M3 21l1.2-5.2L15.5 4.5l4 4L8.2 19.8zM16.8 3.2L18.5 1.5l4 4-1.7 1.7z" fill="currentColor"/></symbol>
+    <symbol id="i-copia" viewBox="0 0 24 24"><path d="M2.5 2.5h13V7H7v9.5H2.5zM8.5 8.5h13v13h-13z" fill="currentColor"/></symbol>
+    <symbol id="i-cerca" viewBox="0 0 24 24"><path d="M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM15.5 15.5l6 6" fill="none" stroke="currentColor" stroke-width="3.2"/></symbol>
+    <symbol id="i-indietro" viewBox="0 0 24 24"><path d="M10.5 3.5L2 12l8.5 8.5v-5.7H22V9.2H10.5z" fill="currentColor"/></symbol>
+    <symbol id="i-chiudi" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="3.6"/></symbol>
+    <symbol id="i-su" viewBox="0 0 24 24"><path d="M4 16l8-8 8 8" fill="none" stroke="currentColor" stroke-width="3.6"/></symbol>
+    <symbol id="i-giu" viewBox="0 0 24 24"><path d="M4 8l8 8 8-8" fill="none" stroke="currentColor" stroke-width="3.6"/></symbol>
+    <symbol id="i-spunta" viewBox="0 0 24 24"><path d="M3.5 12.5l5.5 5.5L20.5 6.5" fill="none" stroke="currentColor" stroke-width="3.8"/></symbol>
+    <symbol id="i-cartella" viewBox="0 0 24 24"><path d="M2 4h7.5l2.5 3H22v13.5H2z" fill="currentColor"/></symbol>
+    <symbol id="i-chiuso" viewBox="0 0 24 24"><path d="M4 10.5h16V22H4z" fill="currentColor"/><path d="M7.5 11V7.5a4.5 4.5 0 0 1 9 0V11" fill="none" stroke="currentColor" stroke-width="3"/></symbol>
+    <symbol id="i-aperto" viewBox="0 0 24 24"><path d="M4 10.5h16V22H4z" fill="currentColor"/><path d="M7.5 11V6a4.5 4.5 0 0 1 8.8-1.3" fill="none" stroke="currentColor" stroke-width="3"/></symbol>
+  </defs>
+</svg>
 
-  <!-- accettazione di un invito (link con #invito=...) -->
-  <section id="vista-invito" class="pannello stretto" hidden>
-    <h1>Crea il tuo account</h1>
-    <p class="tenue">Invito per <b id="invito-email"></b>.</p>
-    <form id="form-invito">
-      <label>Nome <input name="nome" autocomplete="name" maxlength="100"></label>
-      <label>Password (almeno 10 caratteri)
-        <input type="password" name="password" autocomplete="new-password" minlength="10" required></label>
-      <label>Ripeti la password
-        <input type="password" name="ripeti" autocomplete="new-password" minlength="10" required></label>
-      <button class="btn primario" type="submit">Crea account</button>
-      <p class="errore" id="errore-invito" role="alert"></p>
-    </form>
-  </section>
+<!-- Cassetta, in decimi di millimetro di una vera: 100,4 x 63,8, con i rocchetti a 42,4 uno dall'altro.
+     Accesso, piastra e lettura ne mettono una copia ciascuno (js/cassetta.js). -->
+<template id="modello-cassetta">
+  <svg class="disegno" viewBox="0 0 1004 638" aria-hidden="true" focusable="false">
+    <rect class="guscio-buio" width="1004" height="638" rx="28"/>
+    <rect class="guscio-luce" width="996" height="630" rx="26"/>
+    <rect class="guscio" x="8" y="8" width="988" height="622" rx="22"/>
+    <path class="guscio-buio" d="M22 486h14v122H22zM46 486h14v122H46zM70 486h14v122H70zM920 486h14v122h-14zM944 486h14v122h-14zM968 486h14v122h-14z"/>
+    <path class="guscio-luce" d="M196 630L228 497Q231 487 241 487H763Q773 487 776 497L808 630Z"/>
+    <path class="fascia" d="M206 630L237 503Q239 496 246 496H766Q772 496 774 503L805 630Z"/>
+    <g class="fondo-vano"><circle cx="356" cy="588" r="18"/><circle cx="648" cy="588" r="18"/><rect x="262" y="572" width="34" height="34" rx="8"/><rect x="708" y="572" width="34" height="34" rx="8"/></g>
+    <circle class="guscio-luce" cx="502" cy="548" r="14"/><path class="taglio-vite" d="M494 540l16 16"/>
+    <rect class="carta" x="40" y="34" width="924" height="430" rx="16"/>
+    <path class="strisce" d="M40 272H964V284H40ZM40 296H964V368H40ZM40 380H964V392H40Z"/>
+    <g class="lato"><rect x="82" y="286" width="92" height="92" rx="14"/><text x="128" y="355" text-anchor="middle"></text></g>
+    <rect class="fondo-finestra" x="215" y="257" width="574" height="150" rx="75"/>
+    <g clip-path="url(#taglio-finestra)">
+      <circle class="nastro" cx="290" cy="332" r="230"/><circle class="spira" cx="290" cy="332" r="204"/><circle class="spira" cx="290" cy="332" r="172"/>
+      <circle class="nastro" cx="714" cy="332" r="122"/><circle class="spira" cx="714" cy="332" r="98"/>
+    </g>
+    <circle class="guscio-buio" cx="290" cy="332" r="54"/><circle class="guscio-buio" cx="714" cy="332" r="54"/>
+    <g class="rocchetto"><path d="M290 278a54 54 0 1 1 0 108a54 54 0 1 1 0-108zM290 298a34 34 0 1 0 0 68a34 34 0 1 0 0-68z"/><use href="#denti" transform="translate(290 332)"/><use href="#denti" transform="translate(290 332) rotate(60)"/><use href="#denti" transform="translate(290 332) rotate(120)"/></g>
+    <g class="rocchetto"><path d="M714 278a54 54 0 1 1 0 108a54 54 0 1 1 0-108zM714 298a34 34 0 1 0 0 68a34 34 0 1 0 0-68z"/><use href="#denti" transform="translate(714 332)"/><use href="#denti" transform="translate(714 332) rotate(60)"/><use href="#denti" transform="translate(714 332) rotate(120)"/></g>
+  </svg>
+</template>
 
-  <!-- pannello admin: solo metadati, mai il testo delle trascrizioni -->
-  <div id="vista-admin" hidden>
-    <section class="pannello">
-      <div class="riga-titolo"><h1>Amministrazione</h1>
-        <button id="chiudi-admin" class="btn fantasma">← Le mie trascrizioni</button></div>
-      <h2>Coda</h2>
-      <p class="tenue piccolo">Job attivi e delle ultime 24 ore di tutti gli utenti. Priorità più alta = prima;
-        i tuoi job partono a 10, quelli degli utenti a 0.</p>
-      <ul id="admin-coda" class="elenco"></ul>
-    </section>
-    <section class="pannello">
-      <h2>Invita un utente</h2>
-      <form id="form-nuovo-invito" class="griglia">
-        <label>Email <input type="email" name="email" required></label>
-        <label>Ruolo <select name="ruolo"><option value="user">Utente</option><option value="admin">Amministratore</option></select></label>
-        <div class="azioni"><button class="btn primario" type="submit">Crea link di invito</button></div>
-      </form>
-      <p id="link-invito" class="avviso" hidden></p>
-      <ul id="admin-inviti" class="elenco"></ul>
-    </section>
-    <section class="pannello">
-      <h2>Utenti</h2>
-      <p class="tenue piccolo">Limiti vuoti = valori predefiniti del server.</p>
-      <ul id="admin-utenti" class="elenco"></ul>
-    </section>
+<!-- accesso e invito: la stessa scena, lato A e lato B della cassetta -->
+<main id="vista-ingresso" class="ingresso" hidden>
+  <svg class="altoparlante" viewBox="0 0 520 520" aria-hidden="true" focusable="false"><path d="M192 22H329M90 56H431M56 90H465M56 124H465M22 158H499M22 192H499M22 226H499M22 260H499M22 294H499M22 328H499M22 362H499M56 396H465M56 430H465M90 464H431M192 498H329"/></svg>
+  <div class="insegna">
+    <h1>Trascrivo</h1>
+    <p id="nota-ingresso">Si entra solo su invito.</p>
   </div>
-
-  <!-- applicazione -->
-  <div id="vista-app" hidden>
-    <section class="pannello">
-      <h1>Nuova trascrizione</h1>
-      <div class="griglia">
-        <label>Progetto
-          <select id="progetto"><option value="">Nessun progetto</option></select>
-        </label>
-        <label>Lingua
-          <select id="lingua">
-            <option value="it">Italiano</option>
-            <option value="en">Inglese</option>
-            <option value="auto">Automatica</option>
-          </select>
-        </label>
+  <div class="vano" aria-hidden="true"></div>
+  <div class="cassetta" id="cassetta-ingresso">
+    <form id="form-accesso" class="etichetta">
+      <div class="rigo">
+        <label for="accesso-email">Email</label>
+        <input id="accesso-email" type="email" name="email" autocomplete="username" autocapitalize="none" spellcheck="false" enterkeyhint="next" maxlength="320" required>
       </div>
-      <div class="azioni">
-        <label class="btn primario">Carica un file audio
-          <input type="file" id="file" accept=".opus,.ogg,.mp3,.wav,.m4a,.webm,audio/*" hidden>
-        </label>
-        <button id="registra" class="btn">● Registra dal microfono</button>
-        <span id="stato-registrazione" class="tenue" aria-live="polite"></span>
+      <div class="rigo">
+        <label for="accesso-password">Password</label>
+        <input id="accesso-password" type="password" name="password" autocomplete="current-password" enterkeyhint="go" maxlength="256" required>
+        <button type="button" class="mostra" aria-label="Mostra la password" aria-pressed="false">Mostra</button>
       </div>
-      <p class="tenue piccolo" id="limiti"></p>
-      <div id="avanzamento-upload" class="barra" hidden><div></div></div>
-      <p class="errore" id="errore-upload" role="alert"></p>
-    </section>
-
-    <section class="pannello">
-      <div class="riga-titolo">
-        <h2>Le tue trascrizioni</h2>
-        <button id="gestisci-progetti" class="btn fantasma">Progetti e glossari</button>
+    </form>
+    <form id="form-invito" class="etichetta" hidden>
+      <div class="rigo">
+        <label for="invito-nome">Nome</label>
+        <input id="invito-nome" name="nome" autocomplete="name" enterkeyhint="next" maxlength="100">
       </div>
-      <p class="avviso">
-        Se incolli questa trascrizione in un servizio AI esterno, i dati escono dal controllo di questo servizio.
-        Non condividere dati sensibili e ricorda che le persone registrate (docenti, colleghi) dovrebbero essere
-        informate. L'uso è a tuo carico.
-      </p>
-      <p class="tenue piccolo">La trascrizione automatica può contenere errori: rileggila prima di usarla.
-        L'audio viene cancellato appena la trascrizione è finita; il testo resta disponibile per
-        <span id="giorni"></span> giorni.</p>
-      <ul id="job" class="elenco"></ul>
-      <p id="nessun-job" class="tenue" hidden>Nessuna trascrizione per ora.</p>
-    </section>
+      <div class="rigo">
+        <label for="invito-password">Password</label>
+        <input id="invito-password" type="password" name="password" autocomplete="new-password" placeholder="almeno 10 caratteri" minlength="10" maxlength="256" enterkeyhint="next" required>
+        <button type="button" class="mostra" aria-label="Mostra le password" aria-pressed="false">Mostra</button>
+      </div>
+      <div class="rigo">
+        <label for="invito-ripeti">Ripetila</label>
+        <input id="invito-ripeti" type="password" name="ripeti" autocomplete="new-password" minlength="10" maxlength="256" enterkeyhint="go" required>
+      </div>
+    </form>
+  </div>
+  <div class="messaggi">
+    <p id="errore-ingresso" class="cartellino" role="alert"></p>
+    <p id="maiuscole-ingresso" class="cartellino" role="status"></p>
+  </div>
+  <div class="tastiera">
+    <button type="submit" form="form-accesso" id="tasto-accesso" class="tasto giallo">Accedi</button>
+    <button type="submit" form="form-invito" id="tasto-invito" class="tasto giallo" hidden>Crea account</button>
+    <button type="button" id="ferma-rocchetti" class="tasto quadrato" aria-pressed="false" aria-label="Ferma i rocchetti" title="Ferma i rocchetti"><svg class="icona" aria-hidden="true"><use href="#i-pausa"/></svg></button>
   </div>
 </main>
 
-<dialog id="dialogo-account">
-  <form method="dialog" class="pannello" id="form-password">
-    <h2>Cambia password</h2>
-    <label>Password attuale <input type="password" name="attuale" autocomplete="current-password" required></label>
-    <label>Nuova password (almeno 10 caratteri)
-      <input type="password" name="nuova" autocomplete="new-password" minlength="10" required></label>
+<!-- applicazione: la piastra, i lavori in corso, lo scaffale con la raccolta -->
+<div id="vista-app" hidden>
+  <header class="piastra">
+    <div class="testata">
+      <h1 class="insegna-piccola">Trascrivo</h1>
+      <button type="button" id="chi" class="utente" popovertarget="menu"><span></span><svg class="icona" aria-hidden="true"><use href="#i-giu"/></svg></button>
+    </div>
+    <div class="vano" aria-hidden="true"></div>
+    <div class="cassetta" id="cassetta-piastra">
+      <div class="etichetta">
+        <div class="rigo">
+          <label for="titolo-nuovo">Titolo</label>
+          <input id="titolo-nuovo" maxlength="150" placeholder="facoltativo" autocomplete="off" enterkeyhint="done">
+        </div>
+      </div>
+    </div>
+    <div class="strumenti">
+      <div class="misuratore">
+        <svg id="livello" viewBox="0 0 240 116" role="meter" aria-label="Livello del microfono" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <g clip-path="url(#taglio-quadrante)">
+            <rect class="faccia" width="240" height="116"/>
+            <path class="tacche" d="M42.2 85.4A112 112 0 0 1 150.9 58.3M42.2 85.4L28.3 71.0M67.4 67.1L58.0 49.5M96.7 56.4L92.6 36.9M127.8 54.3L129.2 34.3M54.2 75.4L48.3 67.3M81.7 60.8L78.3 51.4M112.2 54.3L111.5 44.3M143.3 56.4L145.4 46.7"/>
+            <path class="zona-rossa" d="M156.8 52.8A119 119 0 0 1 202.7 80.4"/>
+            <path id="lancetta" class="lancetta" d="M120 166V40"/>
+            <circle class="perno" cx="120" cy="122" r="21"/>
+          </g>
+        </svg>
+        <p id="contatore" class="contatore" role="timer" aria-label="Tempo registrato"></p>
+      </div>
+      <div class="comandi">
+        <label class="scelta-cartella">Cartella
+          <select id="cartella"><option value="">Nessuna</option></select>
+        </label>
+        <fieldset class="interruttore">
+          <legend>Lingua</legend>
+          <label><input type="radio" name="lingua" value="it" aria-label="Italiano"><span>Ita<i>liano</i></span></label>
+          <label><input type="radio" name="lingua" value="en" aria-label="Inglese"><span>Ing<i>lese</i></span></label>
+          <label><input type="radio" name="lingua" value="auto" aria-label="Automatica"><span>Auto<i>matica</i></span></label>
+        </fieldset>
+      </div>
+    </div>
+    <div class="fronte">
+      <div class="tastiera">
+        <button type="button" id="registra" class="tasto"><svg class="icona rossa" aria-hidden="true"><use href="#i-registra"/></svg>Registra</button>
+        <button type="button" id="scegli" class="tasto giallo"><svg class="icona" aria-hidden="true"><use href="#i-carica"/></svg>Scegli i file</button>
+        <button type="button" id="pausa" class="tasto" aria-pressed="false" hidden><svg class="icona" aria-hidden="true"><use href="#i-pausa"/></svg><span>Pausa</span></button>
+        <button type="button" id="ferma" class="tasto giallo" hidden><svg class="icona" aria-hidden="true"><use href="#i-ferma"/></svg>Ferma e trascrivi</button>
+        <input type="file" id="file" accept=".opus,.ogg,.mp3,.wav,.m4a,.webm,audio/*" multiple hidden>
+      </div>
+      <div class="piastra-note">
+        <p id="stato-piastra" role="status"></p>
+        <p id="limiti"></p>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section id="sezione-coda" class="coda" aria-labelledby="titolo-coda" hidden>
+      <h2 id="titolo-coda">In lavorazione</h2>
+      <ul id="caricamenti" class="nastri" aria-label="File in arrivo"></ul>
+      <ul id="job" class="nastri" aria-label="Trascrizioni in corso"></ul>
+    </section>
+
+    <section class="scaffale" aria-labelledby="titolo-raccolta">
+      <div class="scaffale-testa">
+        <h2 id="titolo-raccolta">Raccolta</h2>
+        <button type="button" id="importa" class="bottone"><svg class="icona" aria-hidden="true"><use href="#i-carica"/></svg><span>Importa<i> .txt</i></span></button>
+        <button type="button" id="gestisci-cartelle" class="bottone" aria-label="Cartelle e glossari"><svg class="icona" aria-hidden="true"><use href="#i-cartella"/></svg><span>Cartelle</span></button>
+        <input type="file" id="file-testo" accept=".txt,text/plain" multiple hidden>
+        <form class="cerca" id="form-cerca" role="search">
+          <svg class="icona" aria-hidden="true"><use href="#i-cerca"/></svg>
+          <input type="search" id="cerca" aria-label="Cerca nei titoli e nei testi" placeholder="Cerca nei titoli e nei testi" autocomplete="off" maxlength="200" enterkeyhint="search">
+        </form>
+      </div>
+      <div id="filtro-cartelle" class="linguette" role="group" aria-label="Mostra una cartella"></div>
+      <div id="riga-elenco" class="riga-elenco" hidden>
+        <label class="scegli-tutti"><input type="checkbox" id="scegli-tutti" class="casella" aria-label="Scegli tutti i testi mostrati"><span id="conteggio" role="status"></span></label>
+        <label class="ordina">Ordina per
+          <select id="ordina">
+            <option value="recenti">Più recenti</option>
+            <option value="vecchi">Più vecchi</option>
+            <option value="titolo">Titolo</option>
+            <option value="durata">Durata</option>
+            <option value="parole">Parole</option>
+            <option value="scadenza">Scadenza</option>
+          </select>
+        </label>
+      </div>
+      <ul id="testi" class="dorsi" aria-label="Testi"></ul>
+      <p id="nessun-testo" class="nessuno" role="status" hidden></p>
+      <div id="raccolta-vuota" class="posti-vuoti" hidden>
+        <div class="dorso-bianco">
+          <p><b>Qui c'è posto</b>I testi finiti arrivano da soli su questo scaffale. Se hai già dei .txt puoi metterceli subito.</p>
+          <button type="button" id="importa-primo" class="bottone giallo">Importa i .txt</button>
+        </div>
+      </div>
+      <div class="avvertenze">
+        <p>Se incolli una trascrizione in un servizio AI esterno, i dati escono dal controllo di questo servizio.
+          Non condividere dati sensibili e ricorda che le persone registrate (docenti, colleghi) dovrebbero essere
+          informate. L'uso è a tuo carico.</p>
+        <p>La trascrizione automatica può contenere errori: rileggila prima di usarla. L'audio viene cancellato appena
+          la trascrizione è finita. Il testo resta <span class="giorni"></span> giorni e poi si cancella da solo, a
+          meno che tu non lo conservi.</p>
+      </div>
+    </section>
+  </main>
+
+  <div id="barra-scelta" class="tastiera barra-scelta" role="toolbar" aria-label="Testi scelti" hidden>
+    <p><b id="quanti" aria-hidden="true"></b><span aria-hidden="true">scelti</span><span id="quanti-voce" class="solo-voce" role="status"></span></p>
+    <button type="button" id="scelta-sposta" class="tasto"><svg class="icona" aria-hidden="true"><use href="#i-cartella"/></svg>Sposta</button>
+    <button type="button" id="scelta-conserva" class="tasto"></button>
+    <button type="button" id="scelta-elimina" class="tasto"><svg class="icona" aria-hidden="true"><use href="#i-cestino"/></svg>Elimina</button>
+    <button type="button" id="scelta-scarica" class="tasto giallo"><svg class="icona" aria-hidden="true"><use href="#i-scarica"/></svg>Scarica</button>
+    <button type="button" id="scelta-niente" class="tasto quadrato" aria-label="Togli la scelta" title="Togli la scelta"><svg class="icona" aria-hidden="true"><use href="#i-chiudi"/></svg></button>
+  </div>
+</div>
+
+<div id="menu" class="menu" popover>
+  <p id="menu-email"></p>
+  <button type="button" id="avvisi" aria-pressed="false"><span>Avvisami a fine lavoro</span><i class="spia" aria-hidden="true"></i></button>
+  <button type="button" id="cambia-password">Cambia password</button>
+  <a href="#amministrazione" id="apri-admin" hidden>Amministrazione</a>
+  <button type="button" id="esci">Esci</button>
+</div>
+
+<!-- lettura di un testo, anche mentre il worker lo scrive -->
+<main id="vista-lettura" class="lettura" hidden>
+  <header class="lettura-testa">
+    <a class="indietro" href="#"><svg class="icona" aria-hidden="true"><use href="#i-indietro"/></svg>Raccolta</a>
+    <h1><span id="titolo" role="textbox" aria-label="Titolo" contenteditable="true" spellcheck="false" enterkeyhint="done"></span></h1>
+    <p id="dettagli"></p>
+    <div id="custodia" class="custodia">
+      <p id="scadenza"></p>
+      <button type="button" id="conserva" class="bottone"></button>
+      <button type="button" id="prolunga" class="bottone"></button>
+      <label class="scelta-cartella">Cartella <select id="cartella-testo"></select></label>
+    </div>
+    <div class="cassetta" id="cassetta-lettura">
+      <div class="etichetta" aria-hidden="true"><p class="rigo" id="etichetta-titolo"></p><p class="rigo" id="etichetta-data"></p></div>
+    </div>
+  </header>
+  <div class="barra-lettura">
+    <form id="form-trova" class="cerca" role="search">
+      <svg class="icona" aria-hidden="true"><use href="#i-cerca"/></svg>
+      <input type="search" id="trova" aria-label="Cerca in questo testo" placeholder="Cerca nel testo" autocomplete="off" maxlength="200" enterkeyhint="search">
+      <output id="trovati" for="trova"></output>
+      <button type="button" id="trova-prima" aria-label="Risultato precedente"><svg class="icona" aria-hidden="true"><use href="#i-su"/></svg></button>
+      <button type="button" id="trova-dopo" aria-label="Risultato successivo"><svg class="icona" aria-hidden="true"><use href="#i-giu"/></svg></button>
+    </form>
+    <div class="azioni" id="azioni-lettura">
+      <button type="button" id="copia"><svg class="icona" aria-hidden="true"><use href="#i-copia"/></svg>Copia tutto</button>
+      <button type="button" id="correggi"><svg class="icona" aria-hidden="true"><use href="#i-matita"/></svg>Correggi</button>
+      <button type="button" id="elimina"><svg class="icona" aria-hidden="true"><use href="#i-cestino"/></svg>Elimina</button>
+      <button type="button" id="scarica" class="giallo"><svg class="icona" aria-hidden="true"><use href="#i-scarica"/></svg>Scarica</button>
+    </div>
+    <div class="azioni" id="azioni-correzione" hidden>
+      <button type="button" id="annulla-correzione"><svg class="icona" aria-hidden="true"><use href="#i-chiudi"/></svg>Lascia com'era</button>
+      <button type="button" id="salva-correzione" class="giallo"><svg class="icona" aria-hidden="true"><use href="#i-spunta"/></svg>Salva</button>
+    </div>
+    <div class="azioni" id="azioni-diretta" hidden>
+      <button type="button" id="annulla-lavoro"><svg class="icona" aria-hidden="true"><use href="#i-chiudi"/></svg>Annulla</button>
+    </div>
+  </div>
+  <article class="foglio">
+    <p id="nota-testo" role="status"></p>
+    <div id="testo"></div>
+  </article>
+</main>
+
+<!-- amministrazione: solo metadati, mai titoli o testi degli altri -->
+<main id="vista-admin" class="amministrazione" hidden>
+  <header class="lettura-testa">
+    <a class="indietro" href="#"><svg class="icona" aria-hidden="true"><use href="#i-indietro"/></svg>Raccolta</a>
+    <h1>Amministrazione</h1>
+  </header>
+  <section class="scaffale">
+    <h2>Coda</h2>
+    <p>I lavori attivi e quelli delle ultime 24 ore di tutti gli utenti. Priorità più alta = prima; i tuoi partono da
+      10, quelli degli utenti da 0.</p>
+    <ul id="admin-coda" class="nastri"></ul>
+    <h2>Invita un utente</h2>
+    <form id="form-nuovo-invito" class="modulo-invito">
+      <label>Email <input type="email" name="email" autocomplete="off" maxlength="320" required></label>
+      <label>Ruolo <select name="ruolo"><option value="user">Utente</option><option value="admin">Amministratore</option></select></label>
+      <button type="submit" class="bottone giallo">Crea il link di invito</button>
+    </form>
+    <div id="link-invito" class="cartellino" role="status" hidden></div>
+    <ul id="admin-inviti" class="nastri"></ul>
+    <h2>Utenti</h2>
+    <p>Limiti vuoti = valori predefiniti del server.</p>
+    <ul id="admin-utenti" class="nastri"></ul>
+  </section>
+</main>
+
+<dialog id="dialogo-scarica" class="dialogo" aria-labelledby="scarica-titolo">
+  <h2 id="scarica-titolo"></h2>
+  <ul id="formati" class="formati"></ul>
+  <p>Se incolli una trascrizione in un servizio AI esterno, i dati escono dal controllo di questo servizio.
+    Non condividere dati sensibili e ricorda che le persone registrate (docenti, colleghi) dovrebbero essere
+    informate. L'uso è a tuo carico.</p>
+  <form method="dialog" class="azioni"><button class="bottone">Chiudi</button></form>
+</dialog>
+
+<dialog id="dialogo-sposta" class="dialogo" aria-labelledby="sposta-titolo">
+  <h2 id="sposta-titolo"></h2>
+  <ul id="sposta-dove" class="formati"></ul>
+  <form id="form-sposta" class="in-riga">
+    <label>In una cartella nuova <input name="nome" maxlength="100" autocomplete="off" enterkeyhint="done" required></label>
+    <button type="submit" class="bottone">Crea e sposta</button>
+  </form>
+  <p class="errore" id="errore-sposta" role="alert"></p>
+  <form method="dialog" class="azioni"><button class="bottone">Chiudi</button></form>
+</dialog>
+
+<dialog id="dialogo-cartelle" class="dialogo largo" aria-labelledby="cartelle-titolo">
+  <h2 id="cartelle-titolo">Cartelle e glossari</h2>
+  <p>Il glossario contiene i termini che Whisper deve scrivere giusti quando trascrive per quella cartella, uno per
+    riga o separati da virgola. Ne usa al massimo circa 500 caratteri.</p>
+  <ul id="elenco-cartelle"></ul>
+  <form id="form-cartella" class="cartella">
+    <h3>Nuova cartella</h3>
+    <label>Nome <input name="nome" maxlength="100" autocomplete="off" required></label>
+    <label>Glossario <textarea name="glossario" rows="2" maxlength="5000"></textarea></label>
+    <div class="azioni"><button type="submit" class="bottone giallo">Crea</button></div>
+  </form>
+  <p class="errore" id="errore-cartelle" role="alert"></p>
+  <form method="dialog" class="azioni"><button class="bottone">Chiudi</button></form>
+</dialog>
+
+<dialog id="dialogo-account" class="dialogo" aria-labelledby="account-titolo">
+  <h2 id="account-titolo">Cambia password</h2>
+  <form id="form-password">
+    <label>Password attuale <input type="password" name="attuale" autocomplete="current-password" maxlength="256" required></label>
+    <label>Nuova password, almeno 10 caratteri
+      <input type="password" name="nuova" autocomplete="new-password" minlength="10" maxlength="256" required></label>
+    <button type="button" class="mostra" aria-label="Mostra le password" aria-pressed="false">Mostra</button>
     <p class="errore" id="errore-password" role="alert"></p>
+    <p id="maiuscole-password" role="status"></p>
     <div class="azioni">
-      <button class="btn primario" type="submit" value="salva">Salva</button>
-      <button class="btn fantasma" type="button" id="chiudi-account">Chiudi</button>
+      <button type="button" class="bottone" id="chiudi-account">Annulla</button>
+      <button type="submit" class="bottone giallo">Salva</button>
     </div>
   </form>
 </dialog>
 
-<dialog id="dialogo-progetti">
-  <form method="dialog" class="pannello">
-    <h2>Progetti e glossari</h2>
-    <p class="tenue piccolo">Il glossario contiene i termini che Whisper deve scrivere giusti
-      (uno per riga o separati da virgola). Ne usa al massimo ~500 caratteri.</p>
-    <ul id="elenco-progetti" class="elenco"></ul>
-    <h3>Nuovo progetto</h3>
-    <label>Nome <input id="nuovo-nome" maxlength="100"></label>
-    <label>Glossario <textarea id="nuovo-glossario" rows="3"></textarea></label>
-    <div class="azioni">
-      <button id="crea-progetto" class="btn primario" type="button">Crea</button>
-      <button class="btn fantasma" value="chiudi">Chiudi</button>
-    </div>
+<dialog id="dialogo-domanda" class="dialogo" aria-labelledby="domanda">
+  <h2 id="domanda"></h2>
+  <p id="domanda-dettagli"></p>
+  <form method="dialog" class="azioni">
+    <button class="bottone" value="no">Indietro</button>
+    <button class="bottone rosso" value="si" id="domanda-si"></button>
   </form>
 </dialog>
+
+<div id="lascia" class="lascia" aria-hidden="true" hidden><p>Lascia qui <small>gli audio da trascrivere e i .txt da mettere nella raccolta</small></p></div>
+<div id="messaggio" class="messaggio" role="status"></div>
 </body>
 </html>
