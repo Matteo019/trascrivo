@@ -11,6 +11,16 @@ import { apriLettura, chiudiLettura, correzioniAperte } from "./lettura.js";
 import { caricamentiAperti, prossimo, staRegistrando } from "./carica.js";
 import { aggiornaRaccolta, cercate, svuotaCestino } from "./raccolta.js";
 
+// La barra in basso deve stare sempre nello schermo: su certi telefoni la pagina è più alta di quello che si vede
+const finestra = window.visualViewport;
+function misura() {
+  document.documentElement.style.setProperty("--visibile", `${Math.round(finestra.height * finestra.scale)}px`);
+}
+if (finestra) {
+  finestra.addEventListener("resize", misura);
+  misura();
+}
+
 const VISTE = ["vista-ingresso", "vista-registra", "vista-corso", "vista-raccolta", "vista-lettura", "vista-admin"];
 const PERCORSI = { "#corso": "vista-corso", "#raccolta": "vista-raccolta", "#amministrazione": "vista-admin" };
 let vista = "", percorso = "";

@@ -42,7 +42,7 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { height: 100%; background: var(--fondo); overflow: hidden; }
-body { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); height: 100dvh; margin: 0; overflow: hidden; color: var(--scritta); font: 16px/1.55 var(--testo); -webkit-text-size-adjust: 100%; }
+body { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); height: min(100%, var(--visibile, 100%)); margin: 0; overflow: hidden; color: var(--scritta); font: 16px/1.55 var(--testo); -webkit-text-size-adjust: 100%; }
 body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background:
   radial-gradient(42% 46% at 10% 14%, var(--macchia-1), transparent 70%), radial-gradient(38% 44% at 90% 8%, var(--macchia-2), transparent 70%),
   radial-gradient(44% 48% at 72% 96%, var(--macchia-3), transparent 70%); }
