@@ -1,8 +1,9 @@
-// La raccolta: tutti i testi finiti, trascritti qui o importati. Progetti, ricerca, ordine, conservazione e
+// La raccolta: tutti i testi finiti. Progetti, ricerca, ordine, conservazione e
 // operazioni su più testi insieme.
 
 import { $, api, chiedi, data, disegnaElenco, el, giorniRimasti, giorno, icona, messaggio, minuti, parole, peso, PUNTO, semplice, sessione, testiInTutto, tondo, zitto } from "./comune.js";
 import { colore, creaProgetto, nomeProgetto, progetti } from "./progetti.js";
+import { creaPagine } from "./pagine.js";
 import { apriScarica, apriScaricaInsieme } from "./scarica.js";
 
 const RIPENSAMENTO = 8000;         // tempo per annullare un'eliminazione
@@ -16,9 +17,11 @@ let ultimo = null;                 // ultima casella toccata, per scegliere una 
 
 export const titoloDi = (t) => t.titolo || "Senza titolo";
 export const testo = (id) => testi?.find((t) => t.id === id);
-export const progettoMostrato = () => (typeof mostrato === "number" ? mostrato : null);
 // le parole cercate, per ritrovarle evidenziate aprendo un risultato
 export const cercate = (id) => (trovati?.get(id) ? $("cerca").value.trim() : "");
+
+const pagine = creaPagine($("testi").parentElement, () => [...$("testi").children]);
+creaPagine($("filtro-progetti"), () => [...$("filtro-progetti").children], { inRiga: true, scelta: () => $("filtro-progetti").querySelector("[aria-pressed=true]") });
 
 // restituisce gli ID appena arrivati
 export async function aggiornaRaccolta() {
@@ -45,7 +48,7 @@ const ORDINI = {
   scadenza: (a, b) => (istante(a.testo_scade_il) - istante(b.testo_scade_il)) || 0,     // i conservati in fondo
 };
 $("ordina").value = localStorage.getItem("ordine") in ORDINI ? localStorage.getItem("ordine") : "recenti";
-$("ordina").addEventListener("change", () => { localStorage.setItem("ordine", $("ordina").value); disegna(); });
+$("ordina").addEventListener("change", () => { localStorage.setItem("ordine", $("ordina").value); disegna(); pagine.inizio(); });
 
 const presenti = () => (testi ?? []).filter((t) => !cestino?.ids.includes(t.id));
 const inProgetto = (t, c) => c === "tutti" || (t.progetto_id ?? "nessuno") === c;
@@ -59,7 +62,7 @@ function disegna() {
   disegnaElenco($("testi"), righe, (t) => [t, trovati?.get(t.id), $("cerca").value, colore(t.progetto_id), nomeProgetto(t.progetto_id)], riga);
   const somma = (campo) => righe.reduce((s, t) => s + t[campo], 0);
   $("conteggio").textContent = [testiInTutto(righe.length), parole(somma("parole")), peso(somma("dimensione"))].join(", ");
-  $("riga-elenco").hidden = !righe.length;
+  $("riga-elenco").hidden = $("testi").parentElement.hidden = !righe.length;
   const vuota = !presenti().length;
   $("raccolta-vuota").hidden = !vuota;
   $("nessun-testo").hidden = vuota || righe.length > 0;
@@ -71,7 +74,7 @@ function disegna() {
 function riga(t) {
   const nome = titoloDi(t), progetto = nomeProgetto(t.progetto_id), rimasti = t.testo_scade_il && giorniRimasti(t.testo_scade_il);
   const estratto = trovati?.get(t.id);
-  const durata = t.importato ? [".txt"] : minuti(t.durata_s).split(" ");
+  const durata = minuti(t.durata_s).split(" ");
   const titolo = el("a", { class: "titolo", href: `#testo=${t.id}`, "data-azione": "apri" }, ...evidenzia(nome));
   const dettagli = el("p", { class: "dettagli" }, progetto && el("b", {}, progetto), progetto && PUNTO, data(t.creato_il),
     el("span", { class: "solo-stretto" }, PUNTO, durata.join("\u00a0"), PUNTO, parole(t.parole), PUNTO, peso(t.dimensione)), PUNTO,
@@ -108,11 +111,11 @@ function disegnaPillole() {
   $("filtro-progetti").firma = firma;
   const fuoco = $("filtro-progetti").contains(document.activeElement);
   $("filtro-progetti").replaceChildren(...voci.map(([id, nome]) => el("button", { type: "button", "aria-pressed": String(id === mostrato), class: colore(id),
-    onclick: () => { mostrato = id; disegna(); } }, id === "tutti" ? null : el("i"), nome, el("small", {}, String(quanti(id))))));
+    onclick: () => { mostrato = id; disegna(); pagine.inizio(); } }, id === "tutti" ? null : el("i"), nome, el("small", {}, String(quanti(id))))));
   if (fuoco) $("filtro-progetti").querySelector("[aria-pressed=true]").focus();
 }
 
-let attesa = 0;
+let attesa = 0, cercato = "";
 async function cerca() {
   clearTimeout(attesa);
   const parole_ = $("cerca").value.trim();
@@ -125,6 +128,8 @@ async function cerca() {
     trovati = new Map(risultati.map((r) => [r.id, r.estratto]));
   }
   disegna();
+  if (parole_ !== cercato) pagine.inizio();
+  cercato = parole_;
 }
 $("cerca").addEventListener("input", () => { clearTimeout(attesa); attesa = setTimeout(cerca, 250); });
 $("form-cerca").addEventListener("submit", (ev) => { ev.preventDefault(); cerca(); });
@@ -144,7 +149,6 @@ function disegnaScelta() {
   $("scelti").textContent = n === 1 ? "scelto" : "scelti";
   $("quanti-voce").textContent = n === 1 ? "1 testo scelto" : `${n} testi scelti`;
   $("barra-scelta").hidden = n === 0;
-  $("vista-app").classList.toggle("con-scelta", n > 0);
   const conservati = n > 0 && sceltiOra().every((t) => !t.testo_scade_il);
   $("scelta-conserva").replaceChildren(icona(conservati ? "aperto" : "chiuso"), conservati ? "Fai scadere" : "Conserva");
 }
@@ -171,7 +175,7 @@ $("scelta-scarica").addEventListener("click", () => apriScaricaInsieme(sceltiOra
 $("scelta-elimina").addEventListener("click", () => elimina(sceltiOra()));
 
 document.addEventListener("keydown", (e) => {
-  if ($("vista-app").hidden || document.querySelector("dialog[open]")) return;
+  if ($("vista-raccolta").hidden || document.querySelector("dialog[open]")) return;
   if (e.target.matches("input:not([type=checkbox]), textarea, select, [contenteditable]")) return;
   if (e.key === "z" && (e.ctrlKey || e.metaKey) && cestino) { e.preventDefault(); ripesca(); }
   if (!scelti.size) return;
@@ -212,6 +216,8 @@ export async function mettiIn(lista, progetto) {
   messaggio(spostati.length === 1 ? `Spostato ${dove}.` : `${testiInTutto(spostati.length)} spostati ${dove}.`);
   return true;
 }
+
+creaPagine($("sposta-dove"), () => [...$("sposta-dove").children], { quante: 5 });
 
 function sposta(lista) {
   const vai = async (progetto) => { if (await mettiIn(lista, progetto)) $("dialogo-sposta").close(); };

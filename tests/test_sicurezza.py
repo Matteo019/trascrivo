@@ -81,8 +81,9 @@ def test_accesso_riuscito_azzera_i_tentativi(app, utenti):
 
 # --- inviti ----------------------------------------------------------------------
 
-def crea_invito(utenti, email="carla@esempio.it", ruolo="user"):
-    r = utenti["admin"].post("/api/admin/inviti", json={"email": email, "ruolo": ruolo})
+def crea_invito(utenti, email="carla@esempio.it"):
+    # il ruolo nella richiesta non conta: con un invito non si diventa mai amministratori
+    r = utenti["admin"].post("/api/admin/inviti", json={"email": email, "ruolo": "admin"})
     assert r.status_code == 201, r.text
     return r.json()["token"]
 

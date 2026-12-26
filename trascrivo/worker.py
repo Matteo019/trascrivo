@@ -15,7 +15,7 @@ from uuid import UUID
 import psycopg
 from psycopg_pool import ConnectionPool
 
-from . import audio, pipeline, repo
+from . import audio, avvisi, pipeline, repo
 from .config import Config
 from .db import CANALE_CODA
 
@@ -81,6 +81,7 @@ class Worker:
         jid: UUID = job["id"]
         f = file_job(self.cfg, jid)
         log.info("job %s: inizio (ripresa da %.0f s)", jid, job["avanzamento_s"])
+        finito = False
         try:
             if not f["wav"].exists():
                 self._converti(f["originale"], f["wav"], self.cfg.normalizza_audio)
@@ -92,16 +93,17 @@ class Worker:
                 gia_fatti=repo.segmenti_salvati(self.pool, jid), da_secondi=job["avanzamento_s"],
                 salva=lambda nuovi, punto: repo.salva_checkpoint(self.pool, jid, nuovi, punto))
             if repo.completa(self.pool, jid, pipeline.formatta(segmenti), segmenti, self.cfg.giorni_conservazione):
+                finito = True
                 log.info("job %s: completato", jid)
             else:                                           # annullato proprio alla fine
                 log.info("job %s: annullato", jid)
         except pipeline.Annullato:
             log.info("job %s: annullato durante l'elaborazione", jid)
         except audio.AudioNonValido as exc:
-            repo.fallisci(self.pool, jid, str(exc))
+            finito = repo.fallisci(self.pool, jid, str(exc))
             log.warning("job %s: audio non valido", jid)
         except Exception as exc:  # noqa: BLE001 — qualsiasi errore chiude il job, non il worker
-            repo.fallisci(self.pool, jid, "Errore interno durante la trascrizione.")
+            finito = repo.fallisci(self.pool, jid, "Errore interno durante la trascrizione.")
             log.error("job %s: errore %s", jid, type(exc).__name__)
         finally:
             # concluso in qualsiasi modo: l'audio non resta sul disco. Se il processo muore qui
@@ -110,6 +112,8 @@ class Worker:
             elimina_audio(self.cfg, jid)
             if repo.stato_job(self.pool, jid) != "in_elaborazione":
                 repo.scarta_segmenti(self.pool, jid)        # concluso: i segmenti di lavoro non servono più
+        if finito:
+            avvisi.manda(self.pool, jid)
         return True
 
     def ciclo(self):

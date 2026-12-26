@@ -1,10 +1,8 @@
-// Registra dal microfono o prende i file, e li carica uno alla volta. Da qui passano anche i .txt da
-// mettere nella raccolta.
+// Registra dal microfono o prende i file, e li carica uno alla volta.
 
-import { $, el, icona, messaggio, orario, sessione, testiInTutto } from "./comune.js";
+import { $, el, icona, messaggio, orario, sessione } from "./comune.js";
 import { creaOnde } from "./onde.js";
 import { colore } from "./progetti.js";
-import { aggiornaRaccolta, progettoMostrato } from "./raccolta.js";
 
 const QUIETE = 0.35;           // le onde quando non succede niente
 const onde = creaOnde($("livello"));
@@ -13,7 +11,6 @@ const onde = creaOnde($("livello"));
 
 const coda = [];               // un file alla volta: la banda di casa è una sola
 const AUDIO = /\.(opus|ogg|oga|mp3|wav|m4a|mp4|webm)$/i;
-let importati = 0;             // .txt arrivati dall'ultimo messaggio
 
 export const caricamentiAperti = () => coda.some((v) => !v.definitivo);
 
@@ -26,22 +23,22 @@ function titoloScritto() {
 }
 
 export function accoda(file, titolo) {
-  const testo = file.type === "text/plain" || /\.txt$/i.test(file.name);
-  const v = { file, titolo, testo, stato: "attesa", registrazione: file.name === "",
-    progetto: testo ? progettoMostrato() : Number($("progetto").value) || null, lingua: document.querySelector("[name=lingua]:checked").value };
-  const limiti = sessione.io?.limiti, massimo = testo ? limiti?.max_mb_testo : limiti?.max_mb;     // a sessione scaduta controlla il server
-  if (!testo && !v.registrazione && !file.type.startsWith("audio/") && !AUDIO.test(file.name)) {
-    rifiuta(v, "Non è un audio né un .txt. Vanno bene opus, ogg, mp3, wav, m4a, webm e txt.");
+  const v = { file, titolo, stato: "attesa", registrazione: file.name === "",
+    progetto: Number($("progetto").value) || null, lingua: document.querySelector("[name=lingua]:checked").value };
+  const massimo = sessione.io?.limiti.max_mb;     // a sessione scaduta controlla il server
+  if (!v.registrazione && !file.type.startsWith("audio/") && !AUDIO.test(file.name)) {
+    rifiuta(v, "Non è un audio. Vanno bene opus, ogg, mp3, wav, m4a e webm.");
   } else if (file.size > massimo * 2 ** 20) {
     rifiuta(v, `Supera ${massimo} MB.`);
   }
   coda.push(v);
   disegna(v);
   prossimo();
+  if (sessione.io && !location.hash) location.hash = "#corso";         // si passa a vedere a che punto è
 }
 
 function accodaFile(file) {
-  const scritto = file.length === 1 && file[0].type !== "text/plain" ? titoloScritto() : "";
+  const scritto = file.length === 1 ? titoloScritto() : "";
   for (const f of file) accoda(f, scritto || titoloDaNome(f.name));
 }
 
@@ -51,15 +48,14 @@ export function prossimo() {
   if (!sessione.io || coda.some((v) => v.stato === "invio")) return;
   const v = coda.find((x) => x.stato === "attesa");
   if (v) invia(v);
-  if (importati && !coda.some((x) => x.testo && x.stato !== "errore")) finitiTesti();
   if (!registrazione) onde.forza(v ? 0.8 : QUIETE);
 }
 
 function invia(v) {
-  const parametri = new URLSearchParams(v.testo ? {} : { lingua: v.lingua });
+  const parametri = new URLSearchParams({ lingua: v.lingua });
   if (v.progetto) parametri.set("progetto", v.progetto);
   const xhr = new XMLHttpRequest();               // fetch non dice quanto ha già mandato
-  xhr.open("POST", `/api/${v.testo ? "testi" : "job"}?${parametri}`);
+  xhr.open("POST", `/api/job?${parametri}`);
   xhr.setRequestHeader("X-CSRF", sessione.io.csrf);
   xhr.setRequestHeader("X-Titolo", encodeURIComponent(v.titolo.toWellFormed?.() ?? v.titolo));
   xhr.setRequestHeader("Content-Type", v.file.type || "application/octet-stream");
@@ -67,8 +63,7 @@ function invia(v) {
   xhr.onloadend = () => {
     if (v.stato !== "invio") return;              // annullato
     if (xhr.status === 201) {
-      if (v.testo) importati += 1;
-      else document.dispatchEvent(new Event("caricato"));
+      document.dispatchEvent(new Event("caricato"));
       togli(v);
       return;
     }
@@ -88,13 +83,6 @@ function invia(v) {
   Object.assign(v, { xhr, stato: "invio", quota: 0 });
   disegna(v);
   xhr.send(v.file);
-}
-
-// un messaggio solo alla fine, anche se i file sono cento e anche se l'ultimo è stato rifiutato
-async function finitiTesti() {
-  messaggio(importati === 1 ? "Testo importato." : `${testiInTutto(importati)} importati.`);
-  importati = 0;
-  await aggiornaRaccolta();
 }
 
 function togli(v) {
@@ -120,7 +108,7 @@ function disegna(v) {
   v.barra.style.width = `${100 * (v.quota || 0)}%`;
   v.barra.parentElement.hidden = v.stato === "errore";
   const testo = { attesa: "in attesa di partire", errore: v.errore,
-    invio: v.quota < 1 ? `carico, ${Math.floor(100 * v.quota)}%` : v.testo ? "caricato" : "caricato, controllo l'audio…" }[v.stato];
+    invio: v.quota < 1 ? `carico, ${Math.floor(100 * v.quota)}%` : "caricato, controllo l'audio…" }[v.stato];
   if (v.dettagli.textContent !== testo) v.dettagli.textContent = testo;
   v.dettagli.classList.toggle("urgente", v.stato === "errore");
   if (v.disegnato === v.stato) return;
@@ -132,15 +120,11 @@ function disegna(v) {
   ].filter(Boolean));
 }
 
-for (const [bottone, campo] of [["scegli", "file"], ["importa", "file-testo"], ["importa-primo", "file-testo"]]) {
-  $(bottone).addEventListener("click", () => $(campo).click());
-}
-for (const campo of ["file", "file-testo"]) {
-  $(campo).addEventListener("change", (ev) => {
-    accodaFile([...ev.target.files]);
-    ev.target.value = "";
-  });
-}
+$("scegli").addEventListener("click", () => $("file").click());
+$("file").addEventListener("change", (ev) => {
+  accodaFile([...ev.target.files]);
+  ev.target.value = "";
+});
 
 // file trascinati in qualsiasi punto della finestra
 let sopra = 0;
@@ -153,8 +137,8 @@ addEventListener("drop", (e) => {
   e.preventDefault();
   sopra = 0;
   $("lascia").hidden = true;
-  if (location.hash) location.hash = "";
   accodaFile([...e.dataTransfer.files]);
+  location.hash = "#corso";
 });
 
 // --- registrazione dal microfono ------------------------------------------------------------
@@ -279,7 +263,7 @@ function tasti() {
   $("pausa").hidden = $("ferma").hidden = $("contatore").hidden = registrazione === null;
   $("pausa").setAttribute("aria-pressed", String(inPausa));
   $("pausa").lastElementChild.textContent = inPausa ? "Riprendi" : "Pausa";
-  $("vista-app").classList.toggle("registrando", registrazione !== null);
+  $("vista-registra").classList.toggle("registrando", registrazione !== null);
   (registrazione ? $("ferma") : $("registra")).focus({ preventScroll: true });
 }
 

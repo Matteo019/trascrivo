@@ -1,6 +1,7 @@
-// Avvio, percorsi (#testo=ID, #amministrazione, #invito=TOKEN) e menu dell'account.
+// Avvio, percorsi (#corso, #raccolta, #testo=ID, #amministrazione, #invito=TOKEN) e menu dell'account.
 
 import { $, api, chiedi, messaggio, sessione } from "./comune.js";
+import { riprendiAvvisi } from "./avvisi.js";
 import { lasciaIngresso, mostraIngresso } from "./accesso.js";
 import { apriAdmin, chiudiAdmin } from "./admin.js";
 import { caricaProgetti } from "./progetti.js";
@@ -10,12 +11,18 @@ import { apriLettura, chiudiLettura, correzioniAperte } from "./lettura.js";
 import { caricamentiAperti, prossimo, staRegistrando } from "./carica.js";
 import { aggiornaRaccolta, cercate, svuotaCestino } from "./raccolta.js";
 
-const VISTE = ["vista-ingresso", "vista-app", "vista-lettura", "vista-admin"];
-let vista = "", percorso = "", puntoElenco = 0, puntoLettura = 0;
+const VISTE = ["vista-ingresso", "vista-registra", "vista-corso", "vista-raccolta", "vista-lettura", "vista-admin"];
+const PERCORSI = { "#corso": "vista-corso", "#raccolta": "vista-raccolta", "#amministrazione": "vista-admin" };
+let vista = "", percorso = "";
 
 function mostra(nuova) {
   for (const v of VISTE) $(v).hidden = v !== nuova;
-  $("testata").hidden = nuova === "vista-ingresso";
+  $("testata").hidden = $("schede").hidden = nuova === "vista-ingresso";
+  document.body.dataset.vista = nuova;
+  for (const a of $("schede").children) {
+    if (a.dataset.vista === (nuova === "vista-lettura" ? "vista-raccolta" : nuova)) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  }
   // con correzioni da salvare si va via così solo se scade la sessione: restano lì, e rientrando si riprende
   if (vista === "vista-lettura" && nuova !== vista && !correzioniAperte()) chiudiLettura();
   if (vista === "vista-admin" && nuova !== vista) chiudiAdmin();
@@ -31,7 +38,7 @@ function passaA(nuova) {
 async function vai() {
   if (!sessione.io) return;
   if (correzioniAperte()) {
-    if (vista !== "vista-lettura") { mostra("vista-lettura"); scrollTo(0, puntoLettura); }
+    if (vista !== "vista-lettura") mostra("vista-lettura");
     if (location.hash === percorso) return;
     const verso = location.hash;
     history.replaceState(null, "", percorso);
@@ -42,21 +49,16 @@ async function vai() {
   percorso = location.hash;
   const testo = new URLSearchParams(percorso.slice(1)).get("testo");
   if (testo) {
-    if (vista === "vista-app") puntoElenco = scrollY;
     mostra("vista-lettura");
-    scrollTo(0, 0);
     apriLettura(testo, cercate(testo));
-  } else if (percorso === "#amministrazione" && sessione.io.ruolo === "admin") {
-    mostra("vista-admin");
-    scrollTo(0, 0);
-    apriAdmin();
-  } else {
-    const daLettura = vista === "vista-lettura";
-    (vista === "vista-ingresso" ? passaA : mostra)("vista-app");
-    if (daLettura) scrollTo(0, puntoElenco);            // tornando si ritrova l'elenco dov'era
-    aggiornaCoda();
-    aggiornaRaccolta();
+    return;
   }
+  let nuova = PERCORSI[percorso] ?? "vista-registra";
+  if (nuova === "vista-admin" && sessione.io.ruolo !== "admin") nuova = "vista-registra";
+  (vista === "vista-ingresso" ? passaA : mostra)(nuova);
+  if (nuova === "vista-admin") apriAdmin();
+  aggiornaCoda();
+  aggiornaRaccolta();
 }
 addEventListener("hashchange", vai);
 
@@ -82,6 +84,7 @@ async function entra() {
   if (location.hash.startsWith("#invito=")) history.replaceState(null, "", "/");       // il token non resta nell'indirizzo
   await vai();
   lasciaIngresso();
+  riprendiAvvisi();
   prossimo();                    // i file rimasti in attesa quando la sessione è scaduta ripartono
 }
 
@@ -94,7 +97,6 @@ function salutaChi(nome) {
 
 function esci() {
   sessione.io = null;
-  puntoLettura = scrollY;
   localStorage.removeItem("collegato");
   mostra("vista-ingresso");
   mostraIngresso(entra);
@@ -105,9 +107,9 @@ document.addEventListener("scollegato", () => { if (sessione.io) esci(); });
 
 $("esci").addEventListener("click", async () => {
   $("menu").hidePopover();
-  if (staRegistrando() || caricamentiAperti() || correzioniAperte()) {
-    if (!await chiedi("Uscire adesso?", "Quello che non hai ancora caricato o salvato andrebbe perso.", "Esci")) return;
-  }
+  const aperto = staRegistrando() || caricamentiAperti() || correzioniAperte();
+  if (!await chiedi("Uscire dall'account?", aperto ? "Quello che non hai ancora caricato o salvato andrebbe perso."
+    : "Per rientrare servono email e password. Su questo dispositivo non arrivano più avvisi.", "Esci")) return;
   await svuotaCestino();
   // se il server non ha chiuso la sessione, mostrare il modulo di accesso farebbe credere di essere usciti
   try { await api("POST", "/api/uscita"); } catch (e) { messaggio(`Non sei ancora uscito. ${e.message}`); return; }
@@ -129,7 +131,6 @@ $("menu").addEventListener("beforetoggle", (e) => {
   $("menu").style.top = `${r.bottom + 8}px`;
   $("menu").style.left = `${Math.max(12, Math.min(r.right, innerWidth - 12) - 272)}px`;
 });
-$("apri-admin").addEventListener("click", () => $("menu").hidePopover());
 
 $("cambia-password").addEventListener("click", () => {
   $("menu").hidePopover();

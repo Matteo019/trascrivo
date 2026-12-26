@@ -18,7 +18,7 @@ from psycopg.errors import UniqueViolation
 from psycopg_pool import ConnectionPool
 from starlette.requests import ClientDisconnect
 
-from . import audio, formati, orari, pipeline, repo, sicurezza
+from . import audio, avvisi, formati, orari, pipeline, repo, sicurezza
 from .config import LINGUE, Config
 from .worker import elimina_audio, file_job
 
@@ -47,7 +47,7 @@ class LimiteCorpo:
     """
     Ferma le richieste troppo grandi mentre arrivano, prima che finiscano in memoria: vale anche per la pagina di
     accesso, aperta a tutti. Si contano i byte perché dal tunnel spesso non arriva Content-Length.
-    Audio, .txt importati e correzioni sono più lunghi: li legge chi li gestisce, e solo dopo aver controllato chi è.
+    Audio e correzioni sono più lunghi: li legge chi li gestisce, e solo dopo aver controllato chi è.
     """
 
     def __init__(self, app):
@@ -65,7 +65,7 @@ class LimiteCorpo:
             return messaggio
 
         percorso = scope.get("path", "")
-        lungo = percorso in ("/api/job", "/api/testi") or (
+        lungo = percorso == "/api/job" or (
             percorso.startswith("/api/job/") and percorso.endswith("/testo"))
         await self.app(scope, receive if lungo or scope["type"] != "http" else conta, send)
 
@@ -105,8 +105,7 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
     def limiti(utente: dict) -> dict:
         return {"max_mb": utente["max_mb"] or cfg.max_mb,
                 "max_minuti": utente["max_minuti"] or cfg.max_minuti,
-                "max_job_giorno": utente["max_job_giorno"] or cfg.max_job_giorno,
-                "max_mb_testo": formati.IMPORTA_MAX // 2**20, "max_testi_giorno": cfg.max_testi_giorno}
+                "max_job_giorno": utente["max_job_giorno"] or cfg.max_job_giorno}
 
     def ip_cliente(request: Request) -> str:
         """Dietro il tunnel l'IP vero è in CF-Connecting-IP; lo si accetta solo se arriva da una rete privata
@@ -170,6 +169,7 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
         if sicurezza.da_aggiornare(utente["hash_password"]):
             repo.aggiorna_hash(pool, utente["id"], sicurezza.hash_password(password))
         apri_sessione(response, utente["id"])
+        log.info("utente %s: entrato", utente["id"])
         return {"ok": True}
 
     @app.post("/api/uscita", dependencies=[Depends(stessa_origine)])
@@ -177,6 +177,7 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
         token = request.cookies.get(nome_cookie)
         if token:
             repo.elimina_sessione(pool, sicurezza.impronta(token))
+            log.info("uscita chiesta dall'utente")
         response.delete_cookie(nome_cookie, path="/", secure=cfg.cookie_sicuro, httponly=True, samesite="strict")
         return {"ok": True}
 
@@ -213,9 +214,33 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
 
     @app.get("/api/io")
     def io(utente: dict = Depends(utente_corrente)):
+        repo.segna_uso(pool, utente["id"])
         return {"email": utente["email"], "nome": utente["nome"], "ruolo": utente["ruolo"],
                 "csrf": utente["csrf"], "limiti": limiti(utente), "lingue": LINGUE,
-                "lingua_predefinita": cfg.lingua, "conservazione_giorni": cfg.giorni_conservazione}
+                "lingua_predefinita": cfg.lingua, "conservazione_giorni": cfg.giorni_conservazione,
+                "chiave_avvisi": avvisi.chiave_pubblica(pool)}
+
+    # --- avvisi a fine lavoro ------------------------------------------------
+
+    @app.post("/api/avvisi")
+    def attiva_avvisi(request: Request, dati: dict = Body(...), _utente: dict = Depends(utente_corrente)):
+        """Il browser manda l'indirizzo a cui svegliarlo: solo quello di un servizio di notifiche vero."""
+        endpoint = str(dati.get("endpoint", ""))
+        if not avvisi.indirizzo_valido(endpoint):
+            raise HTTPException(400, "Questo browser usa un servizio di notifiche che non conosco.")
+        repo.attiva_avvisi(pool, sicurezza.impronta(request.cookies[nome_cookie]), endpoint,
+                           f"https://{request.headers.get('host', '')}"[:200])
+        return {"ok": True}
+
+    @app.delete("/api/avvisi")
+    def spegni_avvisi(request: Request, _utente: dict = Depends(utente_corrente)):
+        repo.spegni_avvisi(pool, sicurezza.impronta(request.cookies[nome_cookie]))
+        return {"ok": True}
+
+    @app.get("/api/avvisi/ultimo")
+    def ultimo(utente: dict = Depends(utente_corrente)):
+        """Che cosa scrivere nell'avviso: lo chiede il dispositivo appena si sveglia."""
+        return repo.ultimo_finito(pool, utente)
 
     # --- progetti -----------------------------
 
@@ -343,7 +368,7 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
     @app.get("/api/job/{job_id}/righe")
     def righe(job_id: str, da: int = 0, utente: dict = Depends(utente_corrente)):
         """
-        Il testo per la pagina di lettura: le righe con i tempi oppure, per un .txt importato, il testo com'è.
+        Il testo per la pagina di lettura: le righe con i tempi.
         Mentre il worker lavora sono le righe salvate finora: la pagina chiede solo quelle che non ha ancora
         (`da` = quante ne ha già).
         """
@@ -359,7 +384,7 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
     def contenuto(job: dict) -> dict:
         segmenti = formati.segmenti_di(job)
         return {"versione": formati.versione(job["testo"], segmenti),
-                **({"testo": job["testo"]} if segmenti is None else {"righe": formati.righe(segmenti)})}
+                "righe": formati.righe(segmenti)}
 
     async def correzione(request: Request, _utente: dict = Depends(utente_corrente)) -> dict:
         """Il JSON di una correzione. Dichiarato come Body(...) verrebbe letto prima di controllare l'accesso."""
@@ -375,8 +400,8 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
     def correggi(job_id: str, dati: dict = Depends(correzione), utente: dict = Depends(utente_corrente)):
         """
         Una trascrizione si corregge riga per riga: una per segmento, nello stesso ordine, così i tempi restano;
-        le righe vuote spariscono. Un testo importato si salva intero. La pagina rimanda la versione da cui è
-        partita: se nel frattempo il testo è cambiato, per esempio da un altro dispositivo, non si sovrascrive niente.
+        le righe vuote spariscono. La pagina rimanda la versione da cui è partita: se nel
+        frattempo il testo è cambiato, per esempio da un altro dispositivo, non si sovrascrive niente.
         """
         job = repo.job_con_testo(pool, utente, job_id)
         if job is None:
@@ -385,15 +410,12 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
         if dati.get("versione") != formati.versione(job["testo"], segmenti):
             raise HTTPException(409, "Questo testo è stato corretto anche da un'altra parte. Copia le tue correzioni, "
                                      "poi ricarica la pagina.")
-        if segmenti is None:
-            testo = formati.testo_pulito(str(dati.get("testo", "")))
-        else:
-            nuove = dati.get("righe")
-            if not isinstance(nuove, list) or len(nuove) != len(segmenti) or not all(isinstance(r, str) for r in nuove):
-                raise HTTPException(400, "Testo non valido.")
-            pulite = map(formati.riga_pulita, nuove)
-            segmenti = [(a, b, t) for (a, b, _), t in zip(segmenti, pulite, strict=True) if t]
-            testo = pipeline.formatta(segmenti)
+        nuove = dati.get("righe")
+        if not isinstance(nuove, list) or len(nuove) != len(segmenti) or not all(isinstance(r, str) for r in nuove):
+            raise HTTPException(400, "Testo non valido.")
+        pulite = map(formati.riga_pulita, nuove)
+        segmenti = [(a, b, t) for (a, b, _), t in zip(segmenti, pulite, strict=True) if t]
+        testo = pipeline.formatta(segmenti)
         if not testo.strip():
             raise HTTPException(400, "Il testo sarebbe vuoto: per cancellarlo usa Elimina.")
         if len(testo.encode()) > formati.TESTO_MAX:
@@ -411,8 +433,6 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
         if formato not in formati.TIPI:
             raise HTTPException(400, "Formato non valido.")
         file = formati.esporta(job, formato, tempi)
-        if file is None:
-            raise HTTPException(400, "Questo testo non ha i tempi: i sottotitoli non si possono fare.")
         riserva = f"trascrizione_{dt.date.today():%Y%m%d}_{str(job['id'])[:8]}"
         return Response(file, media_type=formati.TIPI[formato],
                         headers={"Content-Disposition": formati.allegato(job["titolo"], formato, riserva)})
@@ -434,26 +454,6 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
     @app.get("/api/testi")
     def raccolta(utente: dict = Depends(utente_corrente)):
         return repo.testi_di(pool, utente)
-
-    @app.post("/api/testi", status_code=201)
-    async def importa(request: Request, progetto: int | None = None, utente: dict = Depends(utente_corrente)):
-        """Il corpo della richiesta è un file .txt che l'utente ha già. Il titolo arriva come per l'audio."""
-        if await run_in_threadpool(repo.job_creati_oggi, pool, utente, True) >= cfg.max_testi_giorno:
-            raise HTTPException(429, f"Hai raggiunto il limite di {cfg.max_testi_giorno} testi importati al giorno.")
-        dati = await leggi_corpo(request, formati.IMPORTA_MAX, f"Il file supera {formati.IMPORTA_MAX // 2**20} MB.")
-        try:
-            testo = await run_in_threadpool(formati.testo_da_file, dati)
-        except ValueError as exc:
-            raise HTTPException(415, str(exc)) from None
-        if not testo.strip():
-            raise HTTPException(400, "Il file è vuoto.")
-        titolo = formati.titolo_pulito(unquote(request.headers.get("x-titolo", "")))
-        riga = await run_in_threadpool(repo.importa_testo, pool, utente, progetto, titolo, testo,
-                                       cfg.giorni_conservazione)
-        if riga is None:
-            raise HTTPException(404, SENZA_PROGETTO)
-        log.info("job %s: testo importato", riga["id"])
-        return riga
 
     @app.post("/api/testi/cerca")
     def cerca(dati: dict = Body(...), utente: dict = Depends(utente_corrente)):
@@ -539,13 +539,13 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
     @app.post("/api/admin/inviti", status_code=201)
     def admin_crea_invito(dati: dict = Body(...), admin: dict = Depends(admin_corrente)):
         email = str(dati.get("email", "")).strip()[:320]
-        ruolo = str(dati.get("ruolo", "user"))
-        if "@" not in email or ruolo not in ("user", "admin"):
-            raise HTTPException(400, "Email o ruolo non validi.")
+        if "@" not in email:
+            raise HTTPException(400, "Email non valida.")
         if repo.utente_per_email(pool, email):
             raise HTTPException(409, "Esiste già un utente con questa email.")
         token = sicurezza.nuovo_token()
-        invito = repo.crea_invito(pool, admin, sicurezza.impronta(token), email, ruolo, cfg.giorni_invito)
+        invito = repo.crea_invito(pool, admin, sicurezza.impronta(token), email, "user", cfg.giorni_invito)
+        # gli inviti creano solo utenti normali: un altro amministratore si fa dal server (crea-admin).
         # il link lo compone la pagina (dopo il #, così il token non finisce nei log del server)
         return {**invito, "token": token}
 

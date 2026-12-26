@@ -19,7 +19,7 @@ PRIORITA_UTENTE = 0
 # metadati di un job, visibili anche all'admin: mai il testo (colonne testo e segmenti), il titolo, che spesso
 # è il nome del file, o il nome del progetto: dicono già di cosa si parla. Quelli li legge solo il proprietario.
 _CAMPI_JOB = ("j.id, j.proprietario_id, j.progetto_id, j.stato, j.priorita, j.lingua, j.modello, j.durata_s, "
-              "j.avanzamento_s, j.errore, j.creato_il, j.iniziato_il, j.finito_il, j.testo_scade_il, j.importato")
+              "j.avanzamento_s, j.errore, j.creato_il, j.iniziato_il, j.finito_il, j.testo_scade_il")
 
 
 def _uuid(valore) -> UUID | None:
@@ -78,6 +78,56 @@ def chiudi_altre_sessioni(pool: ConnectionPool, utente_id: int, id_hash: str):
         c.execute("DELETE FROM sessioni WHERE utente_id = %s AND id <> %s", (utente_id, id_hash))
 
 
+def segna_uso(pool: ConnectionPool, utente_id: int):
+    with pool.connection() as c:
+        c.execute("UPDATE utenti SET ultimo_uso = now() WHERE id = %s", (utente_id,))
+
+
+# --- avvisi a fine lavoro ------------------------------------------------------
+
+def impostazione(pool: ConnectionPool, nome: str, crea) -> str:
+    """Il valore salvato; la prima volta lo crea. Se due processi arrivano insieme vince il primo."""
+    leggi = "SELECT valore FROM impostazioni WHERE nome = %s"
+    with pool.connection() as c:
+        riga = c.execute(leggi, (nome,)).fetchone()
+        if riga is None:
+            c.execute("INSERT INTO impostazioni (nome, valore) VALUES (%s, %s) ON CONFLICT DO NOTHING", (nome, crea()))
+            riga = c.execute(leggi, (nome,)).fetchone()
+    return riga["valore"]
+
+
+def attiva_avvisi(pool: ConnectionPool, id_hash: str, endpoint: str, sito: str):
+    """Un dispositivo per volta per sessione: se il browser cambia indirizzo, quello vecchio non serve più."""
+    with pool.connection() as c, c.transaction():
+        c.execute("DELETE FROM avvisi WHERE sessione_id = %s AND endpoint <> %s", (id_hash, endpoint))
+        c.execute("INSERT INTO avvisi (endpoint, sessione_id, sito) VALUES (%s, %s, %s) ON CONFLICT (endpoint) "
+                  "DO UPDATE SET sessione_id = EXCLUDED.sessione_id, sito = EXCLUDED.sito", (endpoint, id_hash, sito))
+
+
+def spegni_avvisi(pool: ConnectionPool, id_hash: str):
+    with pool.connection() as c:
+        c.execute("DELETE FROM avvisi WHERE sessione_id = %s", (id_hash,))
+
+
+def togli_avviso(pool: ConnectionPool, endpoint: str):
+    with pool.connection() as c:
+        c.execute("DELETE FROM avvisi WHERE endpoint = %s", (endpoint,))
+
+
+def avvisi_di_job(pool: ConnectionPool, job_id: UUID) -> list[dict]:
+    """I dispositivi ancora collegati di chi ha caricato il job."""
+    with pool.connection() as c:
+        return c.execute("SELECT a.endpoint, a.sito FROM avvisi a JOIN sessioni s ON s.id = a.sessione_id "
+                         "JOIN utenti u ON u.id = s.utente_id JOIN job j ON j.proprietario_id = u.id "
+                         "WHERE j.id = %s AND s.scade_il > now() AND u.attivo", (job_id,)).fetchall()
+
+
+def ultimo_finito(pool: ConnectionPool, utente: dict) -> dict | None:
+    with pool.connection() as c:
+        return c.execute("SELECT id, stato FROM job WHERE proprietario_id = %s AND stato IN ('completato', 'errore') "
+                         "ORDER BY finito_il DESC LIMIT 1", (utente["id"],)).fetchone()
+
+
 # --- progetti ---------------------------
 
 def progetti_di(pool: ConnectionPool, utente: dict) -> list[dict]:
@@ -113,11 +163,11 @@ def _progetto_suo(c, utente: dict, progetto_id: int | None) -> bool:
 
 # --- job: lato utente -------------------------------------------------------
 
-def job_creati_oggi(pool: ConnectionPool, utente: dict, importati: bool = False) -> int:
-    """Trascrizioni (o testi importati) nelle ultime 24 ore: hanno due limiti diversi."""
+def job_creati_oggi(pool: ConnectionPool, utente: dict) -> int:
+    """Trascrizioni nelle ultime 24 ore."""
     with pool.connection() as c:
-        return c.execute("SELECT count(*) AS n FROM job WHERE proprietario_id = %s AND importato = %s "
-                         "AND creato_il > now() - interval '1 day'", (utente["id"], importati)).fetchone()["n"]
+        return c.execute("SELECT count(*) AS n FROM job WHERE proprietario_id = %s "
+                         "AND creato_il > now() - interval '1 day'", (utente["id"],)).fetchone()["n"]
 
 
 def crea_job(pool: ConnectionPool, utente: dict, job_id: UUID, progetto_id: int | None, lingua: str, modello: str,
@@ -133,6 +183,9 @@ def crea_job(pool: ConnectionPool, utente: dict, job_id: UUID, progetto_id: int 
         riga = c.execute("INSERT INTO job (id, proprietario_id, progetto_id, priorita, lingua, modello, durata_s, "
                          "titolo) VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
                          (job_id, utente["id"], progetto_id, priorita, lingua, modello, durata_s, titolo)).fetchone()
+        c.execute("INSERT INTO consumi (utente_id, giorno, file, secondi) VALUES (%s, current_date, 1, %s) "
+                  "ON CONFLICT (utente_id, giorno) DO UPDATE SET file = consumi.file + 1, "
+                  "secondi = consumi.secondi + EXCLUDED.secondi", (utente["id"], durata_s))
         c.execute("SELECT pg_notify(%s, '')", (CANALE_CODA,))
     return job_visibile(pool, utente, riga["id"])
 
@@ -186,12 +239,10 @@ def job_in_diretta(pool: ConnectionPool, utente: dict, job_id) -> dict | None:
     return {**job, "segmenti": segmenti_salvati(pool, uid)} if job else None
 
 
-def salva_testo(pool: ConnectionPool, utente: dict, job_id: UUID, testo: str, segmenti: list | None) -> bool:
-    """Senza segmenti (None) = testo importato, senza tempi."""
+def salva_testo(pool: ConnectionPool, utente: dict, job_id: UUID, testo: str, segmenti: list) -> bool:
     with pool.connection() as c:
         return c.execute("UPDATE job SET testo = %s, segmenti = %s WHERE id = %s AND proprietario_id = %s "
-                         "AND stato = 'completato'", (testo, None if segmenti is None else Jsonb(segmenti), job_id,
-                                                      utente["id"])).rowcount == 1
+                         "AND stato = 'completato'", (testo, Jsonb(segmenti), job_id, utente["id"])).rowcount == 1
 
 
 def rinomina_job(pool: ConnectionPool, utente: dict, job_id, titolo: str) -> dict | None:
@@ -233,8 +284,8 @@ def elimina_job(pool: ConnectionPool, utente: dict, job_id) -> dict | None:
 # Le operazioni su più testi ricevono gli ID scelti nella pagina: quelli di un altro utente, inventati o già
 # scaduti semplicemente non ci sono, e si lavora sugli altri.
 
-_CAMPI_TESTO = ("j.id, j.titolo, j.progetto_id, j.creato_il, j.durata_s, j.lingua, j.importato, j.parole, "
-                "j.dimensione, j.testo_scade_il")
+_CAMPI_TESTO = ("j.id, j.titolo, j.progetto_id, j.creato_il, j.durata_s, j.lingua, j.parole, j.dimensione, "
+                "j.testo_scade_il")
 _MIEI = "id = ANY(%s) AND proprietario_id = %s AND stato = 'completato'"
 
 
@@ -246,18 +297,6 @@ def testi_di(pool: ConnectionPool, utente: dict) -> list[dict]:
     with pool.connection() as c:
         return c.execute(f"SELECT {_CAMPI_TESTO} FROM job j WHERE j.proprietario_id = %s AND j.stato = 'completato' "
                          "ORDER BY j.creato_il DESC", (utente["id"],)).fetchall()
-
-
-def importa_testo(pool: ConnectionPool, utente: dict, progetto_id: int | None, titolo: str, testo: str,
-                  giorni_conservazione: int) -> dict | None:
-    """Un testo già pronto entra nella raccolta senza passare dalla coda. None se il progetto non è dell'utente."""
-    with pool.connection() as c, c.transaction():
-        if not _progetto_suo(c, utente, progetto_id):
-            return None
-        return c.execute("INSERT INTO job AS j (proprietario_id, progetto_id, stato, importato, lingua, modello, "
-                         "titolo, testo, finito_il, testo_scade_il) VALUES (%s, %s, 'completato', TRUE, '', '', %s, "
-                         f"%s, now(), now() + make_interval(days => %s)) RETURNING {_CAMPI_TESTO}",
-                         (utente["id"], progetto_id, titolo, testo, giorni_conservazione)).fetchone()
 
 
 def _senza_accenti(sql: str) -> str:
@@ -277,7 +316,7 @@ def cerca_testi(pool: ConnectionPool, utente: dict, parole: str) -> list[dict]:
             "WHERE j.proprietario_id = %(utente)s AND j.stato = 'completato' "
             f"AND (t.punto > 0 OR position({cercate} IN {_senza_accenti('j.titolo')}) > 0)",
             {"parole": parole, "utente": utente["id"]}).fetchall()
-    return [{"id": r["id"], "estratto": r["estratto"] and _parole_intere(r["estratto"], r["punto"] > 61)}
+    return [{"id": r["id"], "estratto": r["estratto"] and _parole_intere(r["estratto"], r["punto"] > 61).strip()}
             for r in righe]
 
 
@@ -384,10 +423,10 @@ def scarta_segmenti(pool: ConnectionPool, job_id: UUID):
         c.execute("DELETE FROM job_segmenti WHERE job_id = %s", (job_id,))
 
 
-def fallisci(pool: ConnectionPool, job_id: UUID, errore: str):
+def fallisci(pool: ConnectionPool, job_id: UUID, errore: str) -> bool:
     with pool.connection() as c:
-        c.execute("UPDATE job SET stato = 'errore', finito_il = now(), errore = %s "
-                  "WHERE id = %s AND stato = 'in_elaborazione'", (errore[:300], job_id))
+        return c.execute("UPDATE job SET stato = 'errore', finito_il = now(), errore = %s "
+                         "WHERE id = %s AND stato = 'in_elaborazione'", (errore[:300], job_id)).rowcount == 1
 
 
 def stato_job(pool: ConnectionPool, job_id: UUID) -> str | None:
@@ -459,11 +498,20 @@ def revoca_invito(pool: ConnectionPool, prefisso: str) -> bool:
 # --- amministrazione: utenti e coda -----------------------------------------
 
 def elenco_utenti(pool: ConnectionPool) -> list[dict]:
+    """Gli utenti e quanto usano il servizio: solo conti, mai titoli o testi."""
     with pool.connection() as c:
         return c.execute(
             "SELECT u.id, u.email, u.nome, u.ruolo, u.attivo, u.max_mb, u.max_minuti, u.max_job_giorno, u.creato_il, "
-            "(SELECT count(*) FROM job j WHERE j.proprietario_id = u.id AND NOT j.importato "
-            "AND j.creato_il > now() - interval '1 day') AS job_oggi FROM utenti u ORDER BY u.creato_il").fetchall()
+            "u.ultimo_uso, k.*, j.* FROM utenti u "
+            "CROSS JOIN LATERAL (SELECT coalesce(sum(file), 0)::int AS file_totali, "
+            "  coalesce(sum(secondi), 0) AS secondi_totali, "
+            "  coalesce(sum(file) FILTER (WHERE giorno > current_date - 30), 0)::int AS file_mese, "
+            "  coalesce(sum(secondi) FILTER (WHERE giorno > current_date - 30), 0) AS secondi_mese "
+            "  FROM consumi WHERE utente_id = u.id) k "
+            "CROSS JOIN LATERAL (SELECT count(*) FILTER (WHERE creato_il > now() - interval '1 day') AS job_oggi, "
+            "  count(*) FILTER (WHERE stato = 'completato') AS testi, "
+            "  coalesce(sum(dimensione), 0)::bigint AS spazio FROM job WHERE proprietario_id = u.id) j "
+            "ORDER BY u.creato_il").fetchall()
 
 
 def aggiorna_utente(pool: ConnectionPool, admin: dict, utente_id: int, attivo: bool,
@@ -486,7 +534,7 @@ def coda_admin(pool: ConnectionPool) -> list[dict]:
         return c.execute(
             f"SELECT {_CAMPI_JOB}, u.email AS proprietario FROM job j JOIN utenti u ON u.id = j.proprietario_id "
             "WHERE j.stato IN ('in_coda', 'in_elaborazione') "
-            "OR (j.creato_il > now() - interval '1 day' AND NOT j.importato) "
+            "OR j.creato_il > now() - interval '1 day' "
             "ORDER BY (j.stato = 'in_elaborazione') DESC, (j.stato = 'in_coda') DESC, "
             "j.priorita DESC, j.creato_il LIMIT 300").fetchall()
 

@@ -48,6 +48,8 @@ export function icona(nome) {
 // --- numeri e date ---------------------------------------------------------------
 
 export const minuti = (s) => (s == null ? "" : s < 60 ? `${Math.round(s)} s` : `${Math.round(s / 60)} min`);
+// tempi lunghi: «3 h 20 min»
+export const durata = (s) => (s < 3600 ? minuti(s) : `${Math.floor(s / 3600)}\u00a0h${Math.round((s % 3600) / 60) ? ` ${Math.round((s % 3600) / 60)}\u00a0min` : ""}`);
 const numero = (n, cifre = 0) => n.toLocaleString("it-IT", { maximumFractionDigits: cifre, useGrouping: "always" });
 // numero e unità restano sulla stessa riga (spazio che non va a capo)
 export const parole = (n) => (n === 1 ? "1\u00a0parola" : `${numero(n)}\u00a0parole`);

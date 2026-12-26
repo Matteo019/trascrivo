@@ -93,7 +93,6 @@ Tutte le impostazioni sono in [.env.example](.env.example). Le principali:
 | `WHISPER_LINGUA` | `it` | `it`, `en`, `auto` |
 | `WHISPER_THREAD` / `WHISPER_BEAM` | metà dei core / `1` | velocità contro precisione |
 | `LIMITE_MB` / `LIMITE_MINUTI` / `LIMITE_JOB_GIORNO` | 100 / 180 / 20 | limiti predefiniti per utente; l'admin può cambiarli per persona |
-| `LIMITE_TESTI_GIORNO` | 100 | file `.txt` importati al giorno da ogni utente (2 MB l'uno al massimo) |
 | `CONSERVAZIONE_GIORNI` | 7 | dopo quanti giorni si cancella un testo che l'utente non ha conservato |
 | `ACCESSI_CHIUSI` | vuoto | ore in cui non si può entrare, ora italiana: `0-9` = da mezzanotte alle 9. Chi è già collegato continua |
 | `COOKIE_SICURO` | 1 | **1 in produzione** (HTTPS); 0 solo per provare in locale su `http://` |
@@ -118,16 +117,20 @@ che userà davvero il worker aggiungi `--secondi 600`: è la durata di un blocco
   Whisper con i termini tecnici. Nella coda vedi la tua posizione e, durante il lavoro, il testo che cresce.
 - **Raccolta**: tutti i testi finiti, con data, durata, parole, dimensione e scadenza. Si cercano nel titolo
   e nel contenuto, si ordinano e si filtrano per progetto. Se ne possono scegliere più di uno da spostare,
-  conservare, eliminare o scaricare in uno `.zip`. Anche i `.txt` che hai già si possono importare.
+  conservare, eliminare o scaricare in uno `.zip`.
 - **Lettura**: titolo modificabile, tempi nel margine, ricerca, copia, correzione del testo e download in
   `.txt` (con o senza tempi), `.docx`, `.srt` e `.vtt`.
 - **Scadenza**: *Conserva* toglie la scadenza a un testo, *Tieni altri 7 giorni* la rimanda, *Elimina* lo
   cancella subito insieme ai dati del job (per 8 secondi si può annullare).
-- **Avvisi**: a fine lavoro cambia il titolo della scheda e, se li attivi dal menu, arriva una notifica del
-  browser. Serve che la pagina resti aperta. Sul telefono la pagina si può installare come un'app.
-- **Admin** (voce *Amministrazione* del menu): crea link di invito monouso (da mandare alla persona: il
-  servizio non invia email), disattiva utenti, imposta limiti per utente, vede la coda di tutti con i soli
-  metadati, cambia le priorità, annulla i job. L'admin **non vede titoli, testi e progetti** degli altri.
+- **Avvisi**: se li attivi dal menu arriva una notifica a fine lavoro, anche con la pagina chiusa. Passa dal
+  servizio di notifiche del browser (Google, Mozilla, Apple o Microsoft) come segnale vuoto: niente titoli né
+  testi. Uscendo dall'account si spegne. Sul telefono la pagina si può installare come un'app.
+- **Schermate**: ogni sezione sta intera nello schermo; elenchi e testi si sfogliano a pagine con i tasti, o con
+  le frecce della tastiera.
+- **Admin** (sezione *Admin*): per ogni utente vede file, ore di audio, spazio e ultimo uso; crea link di invito
+  monouso (da mandare alla persona: il servizio non invia email), disattiva utenti, imposta limiti, vede la coda
+  di tutti con i soli metadati, cambia le priorità, annulla i job. **Non vede titoli, testi e progetti** degli
+  altri. Gli inviti creano solo utenti normali: un altro amministratore si fa dal server con `crea-admin`.
 
 ## Sicurezza e privacy
 
@@ -136,17 +139,17 @@ che userà davvero il worker aggiungi `--secondi 600`: è la durata di un blocco
   dispositivi.
 - Limite ai tentativi di accesso falliti: 5 per email e 20 per IP ogni 15 minuti. Le password si calcolano due
   alla volta: molti accessi insieme aspettano, senza riempire la memoria.
-- Una richiesta oltre 64 KB si ferma subito. Audio, `.txt` e correzioni hanno limiti loro e si leggono solo
+- Una richiesta oltre 64 KB si ferma subito. Audio e correzioni hanno limiti loro e si leggono solo
   dopo aver controllato chi li manda.
 - Ogni richiesta su job, testi o progetti di un altro utente risponde 404, anche con ID inventati. In una
   selezione mista si lavora solo sui testi propri (verificato dai test).
-- Titoli e parole cercate non passano mai negli indirizzi delle richieste; il contenuto dei file importati
-  si mostra come testo e non viene mai interpretato.
+- Titoli e parole cercate non passano mai negli indirizzi delle richieste; i testi si
+  mostrano come testo e non vengono mai interpretati.
 - Intestazioni: CSP senza risorse esterne né script inline, niente iframe, `no-referrer`, HSTS.
 - Log solo con ID: niente testi, titoli, nomi di file, parole cercate o email. L'unico indirizzo IP è
   quello degli accessi non riusciti (`accesso non riuscito da …`), per il controllo di sicurezza del server.
   Docker tiene al massimo 15 MB di log per servizio.
-- Nessuna telemetria; il modello si carica dal volume senza connettersi a Hugging Face.
+- Nessuna telemetria, nemmeno quella di ONNX Runtime (`ORT_DISABLE_TELEMETRY`); il modello si carica dal volume senza connettersi a Hugging Face.
 - Bozze di [informativa privacy](docs/informativa-privacy.md) e [termini d'uso](docs/termini-uso.md):
   **da far controllare a una persona competente** prima della pubblicazione.
 
@@ -170,7 +173,7 @@ ruff check trascrivo tests strumenti
 
 I test usano un PostgreSQL vero (database temporaneo creato e distrutto) e un Whisper finto. Coprono:
 priorità della coda, annullamento da admin, isolamento tra utenti (anche nelle selezioni di più testi), CSRF,
-raccolta (progetti, importazione, ricerca, conservazione, zip), correzione del testo, formati da scaricare,
+raccolta (progetti, ricerca, conservazione, zip), correzione del testo, formati da scaricare,
 ripresa dopo un riavvio, cancellazione dell'audio, pulizia dei dati scaduti, log senza testo, rate limiting,
 inviti, permessi admin, intestazioni.
 
@@ -183,10 +186,10 @@ inviti, permessi admin, intestazioni.
 | Coda con priorità admin, un worker, ripresa dopo un riavvio | ✅ fatto |
 | Upload con controllo del contenuto, registrazione dal microfono, glossario | ✅ fatto |
 | Login, sessioni, CSRF, rate limiting, intestazioni di sicurezza | ✅ fatto |
-| Inviti, pannello admin, limiti per utente, cambio password | ✅ fatto |
-| Raccolta dei testi: progetti, conservazione, importazione di `.txt`, ricerca, operazioni su più testi | ✅ fatto |
+| Inviti, pannello admin con gli utilizzi, limiti per utente, cambio password | ✅ fatto |
+| Raccolta dei testi: progetti, conservazione, ricerca, operazioni su più testi | ✅ fatto |
 | Lettura e correzione del testo, download in `.txt`, `.docx`, `.srt`, `.vtt` | ✅ fatto |
-| Grafica nuova, caricamento di più file, pausa, testo in diretta, avvisi a fine lavoro | ✅ fatto |
+| Grafica nuova, caricamento di più file, pausa, testo in diretta, avvisi anche a pagina chiusa | ✅ fatto |
 | Cancellazione dell'audio, scadenza del testo, pulizia automatica, log senza contenuti | ✅ fatto |
 | Avvisi in pagina, bozze di informativa e termini | ✅ fatto (bozze da far controllare) |
 | Docker, collegamento al tunnel | ✅ fatto |

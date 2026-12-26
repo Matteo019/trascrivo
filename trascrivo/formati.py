@@ -1,10 +1,9 @@
 """
-I testi che entrano ed escono dalla raccolta: .txt da importare; da scaricare .txt con o senza tempi, .srt, .vtt,
-.docx, e più .txt in uno .zip. Le trascrizioni sono segmenti (inizio_s, fine_s, testo), i .txt importati testo e basta.
+I testi che escono dalla raccolta: .txt con o senza tempi, .srt, .vtt, .docx, e più .txt in uno .zip.
+Le trascrizioni sono segmenti (inizio_s, fine_s, testo).
 Solo libreria standard: un .docx è uno zip con dentro XML.
 """
 
-import codecs
 import datetime as dt
 import hashlib
 import io
@@ -20,7 +19,6 @@ from urllib.parse import quote
 from .pipeline import PAUSA_PARAGRAFO_S, Segmento, formatta, ora, paragrafi
 
 TITOLO_MAX = 150
-IMPORTA_MAX = 2 * 2**20          # byte di un .txt importato: un romanzo ne occupa circa uno
 TESTO_MAX = 3 * 2**20            # byte di un testo corretto nella pagina
 SOTTOTITOLO_RIGA = 42            # due righe così per volta: la misura che si legge bene su uno schermo
 
@@ -42,43 +40,25 @@ def titolo_pulito(titolo: str) -> str:
     return riga_pulita(titolo[:1000])[:TITOLO_MAX].strip()
 
 
-def testo_pulito(testo: str) -> str:
-    """Su più righe: restano gli a capo e le tabulazioni, spariscono gli altri caratteri di controllo."""
-    testo = re.sub(r"\r\n?|[\v\f\x85\u2028\u2029]", "\n", testo)
-    return re.sub(r"[\0-\x08\x0e-\x1f\x7f-\x9f\ud800-\udfff]", "", testo)
-
-
-def testo_da_file(dati: bytes) -> str:
-    """
-    Il contenuto di un .txt: UTF-8, UTF-16 se c'è la firma all'inizio (il Blocco note di una volta), altrimenti la
-    vecchia codifica di Windows. ValueError se non è testo.
-    """
-    if dati.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
-        return testo_pulito(dati.decode("utf-16", errors="replace"))
-    if b"\0" in dati:
-        raise ValueError("Non è un file di testo.")
-    try:
-        return testo_pulito(dati.decode("utf-8-sig"))
-    except UnicodeDecodeError:
-        return testo_pulito(dati.decode("cp1252", errors="replace"))
-
-
-def segmenti_di(job: dict) -> list[Segmento] | None:
+def segmenti_di(job: dict) -> list[Segmento]:
     """
     I segmenti salvati con il testo. I job conclusi prima della migrazione 004 non li hanno: si ricavano dai
-    paragrafi, ognuno dall'ora scritta all'inizio fino a poco prima del successivo. Vale anche per i .txt scaricati
-    da qui e poi importati. None se il testo non ha i tempi.
+    paragrafi, ognuno dall'ora scritta all'inizio fino a poco prima del successivo.
     """
     if job["segmenti"] is not None:
         return [tuple(s) for s in job["segmenti"]]
-    scritte = [r for r in job["testo"].split("\n") if r.strip()]
-    trovati = [m.groups() for r in scritte if (m := re.fullmatch(r"\[(\d+):(\d\d):(\d\d)\] (.+)", r))]
-    if len(trovati) < len(scritte):
-        return None
-    inizi = [int(h) * 3600 + int(m) * 60 + int(s) for h, m, s, _ in trovati]
+    trovati = []
+    for riga in filter(str.strip, job["testo"].split("\n")):
+        if m := re.fullmatch(r"\[(\d+):(\d\d):(\d\d)\] (.+)", riga):
+            trovati.append([int(m[1]) * 3600 + int(m[2]) * 60 + int(m[3]), m[4]])
+        elif trovati:                                    # una riga senza ora non si perde: sta con quella prima
+            trovati[-1][1] += f" {riga.strip()}"
+        else:
+            trovati.append([0, riga.strip()])
+    inizi = [a for a, _ in trovati]
     fini = [max(a + 1, b - PAUSA_PARAGRAFO_S) for a, b in pairwise(inizi)]
     fini += [max(a + 1, job["durata_s"] or 0) for a in inizi[-1:]]
-    return [(float(a), float(b), t) for a, b, (*_, t) in zip(inizi, fini, trovati, strict=True)]
+    return [(float(a), float(b), t) for (a, t), b in zip(trovati, fini, strict=True)]
 
 
 def righe(segmenti: list[Segmento]) -> list[dict]:
@@ -87,23 +67,18 @@ def righe(segmenti: list[Segmento]) -> list[dict]:
             for p in paragrafi(segmenti) for i, (a, _, t) in enumerate(p)]
 
 
-def versione(testo: str, segmenti: list[Segmento] | None) -> str:
+def versione(testo: str, segmenti: list[Segmento]) -> str:
     """Cambia ogni volta che cambia il testo: chi lo corregge dice da quale versione è partito."""
-    return hashlib.sha256("\0".join([testo, *(t for _, _, t in segmenti or [])]).encode()).hexdigest()[:16]
+    return hashlib.sha256("\0".join([testo, *(t for _, _, t in segmenti)]).encode()).hexdigest()[:16]
 
 
 # --- file da scaricare --------------------------------------------------------
 
-def esporta(job: dict, formato: str, tempi: bool = True) -> bytes | None:
-    """Il file di un testo della raccolta. None: senza tempi non si possono fare i sottotitoli."""
-    segmenti = segmenti_di(job)
-    if formato == "txt" and (tempi or segmenti is None):
+def esporta(job: dict, formato: str, tempi: bool = True) -> bytes:
+    """Il file di un testo della raccolta."""
+    if formato == "txt" and tempi:
         return job["testo"].encode()
-    if segmenti is not None:
-        return crea(formato, job["titolo"], segmenti, tempi)
-    if formato == "docx":
-        return _docx(job["titolo"], [("", r) for r in job["testo"].split("\n") if r.strip()])
-    return None
+    return crea(formato, job["titolo"], segmenti_di(job), tempi)
 
 
 def crea(formato: str, titolo: str, segmenti: list[Segmento], tempi: bool = True) -> bytes:

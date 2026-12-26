@@ -25,8 +25,21 @@ export async function caricaProgetti() {
   // l'elenco si rifà quando se ne salva uno: quello che si sta scrivendo negli altri resta
   const scritte = new Map([...$("elenco-progetti").children].map((li) => [li.progetto, li.scritta()]));
   $("elenco-progetti").replaceChildren(...progetti.map((c) => modulo(c, scritte.get(c.id))));
+  const quale = $("quale-progetto").value;
+  $("quale-progetto").replaceChildren(el("option", { value: "" }, "Nuovo progetto"), ...progetti.map((c) => el("option", { value: c.id }, c.nome)));
+  $("quale-progetto").value = progetti.some((c) => String(c.id) === quale) ? quale : "";
+  mostraModulo();
   document.dispatchEvent(new Event("progetti"));
 }
+
+// un modulo alla volta, quello scelto in alto
+function mostraModulo() {
+  const quale = $("quale-progetto").value;
+  $("quale-progetto").closest("label").hidden = !progetti.length;
+  $("form-progetto").hidden = quale !== "";
+  for (const li of $("elenco-progetti").children) li.hidden = String(li.progetto) !== quale;
+}
+$("quale-progetto").addEventListener("change", mostraModulo);
 
 // null se il server dice di no; l'errore lo mostra chi chiama
 export async function creaProgetto(nome, glossario = "") {
@@ -82,5 +95,6 @@ $("form-progetto").addEventListener("submit", async (ev) => {
   const nuovo = await prova(() => creaProgetto(f.get("nome"), f.get("glossario")));
   if (!nuovo) return;
   ev.target.reset();
+  messaggio(`Progetto «${nuovo.nome}» creato.`);
   $("progetto").value = nuovo.id;           // il prossimo audio è quasi sempre per il progetto appena creato
 });

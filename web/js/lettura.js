@@ -1,17 +1,17 @@
 // Lettura di un testo: tempi nel margine, ricerca, copia, correzione, progetto, scadenza.
-// Mentre il worker lavora la pagina si allunga da sola con le righe già salvate.
+// Il testo si sfoglia a pagine, due affiancate sugli schermi larghi. Mentre il worker lavora si allunga da solo.
 
 import { $, api, attivo, chiedi, data, el, giorniRimasti, giorno, icona, messaggio, minuti, orario, parole, percento, semplice, sessione } from "./comune.js";
 import { riempi } from "./progetti.js";
 import { annulla } from "./coda.js";
 import { creaOnde } from "./onde.js";
+import { creaBarra } from "./pagine.js";
 import { aggiornaRaccolta, conserva, elimina, mettiIn } from "./raccolta.js";
 import { apriScarica } from "./scarica.js";
 
 creaOnde($("onde-lettura")).forza(0.7);
 let job = null;                // metadati del testo aperto
 let righe = [];                // [{inizio, testo, capoverso}], una per segmento
-let intero = null;             // al posto delle righe, un testo importato senza tempi
 let versione = "";             // del testo aperto: se cambia altrove, il server non lascia sovrascriverlo
 let correggendo = false;
 let apertura = 0, timer = 0;
@@ -42,7 +42,6 @@ export async function apriLettura(id, cercate = "") {
 
 function prendi(contenuto) {
   righe = contenuto.righe ?? [];
-  intero = contenuto.testo ?? null;
   versione = contenuto.versione;
 }
 
@@ -54,6 +53,9 @@ export function chiudiLettura() {
   correggendo = false;
   for (const n of ["titolo", "dettagli", "nota-testo"]) $(n).textContent = "";
   $("testo").replaceChildren();
+  $("custodia").close();
+  pagina = 0;
+  sfoglia();
   $("trova").value = "";
   cercaNelTesto();
   scriviTestata();
@@ -67,18 +69,18 @@ function scriviTestata() {
   $("azioni-correzione").hidden = !correggendo;
   $("azioni-diretta").hidden = !inCorso;
   $("form-trova").hidden = job === null || correggendo;
-  $("custodia").hidden = !fatto;
+  $("indietro").href = inCorso ? "#corso" : "#raccolta";
   $("titolo").parentElement.hidden = job === null;
   $("onde-lettura").hidden = job?.stato !== "in_elaborazione";
   if (!job) return;
 
   if (document.activeElement !== $("titolo")) $("titolo").textContent = job.titolo;
-  $("dettagli").textContent = [data(job.creato_il), job.importato ? "importato da un .txt" : minuti(job.durata_s), LINGUE[job.lingua],
-    fatto && parole(testoIntero().match(/\S+/g)?.length ?? 0)].filter(Boolean).join(" · ");
+  $("dettagli").textContent = [data(job.creato_il), minuti(job.durata_s), LINGUE[job.lingua],
+    fatto && (job.testo_scade_il ? giorniRimasti(job.testo_scade_il).testo : "conservato"), fatto && parole(testoIntero().match(/\S+/g)?.length ?? 0)].filter(Boolean).join(" · ");
   $("nota-testo").textContent = job.stato === "in_coda" ? "In coda. Il testo compare qui mentre viene scritto."
     : inCorso ? `In ascolto: ${percento(job)}% di ${minuti(job.durata_s)}. Il testo compare qui man mano.`
     : job.stato === "errore" ? job.errore : job.stato === "annullato" ? "Trascrizione annullata."
-    : righe.length || intero !== null ? "" : "Whisper non ha sentito nessuna voce in questo audio.";
+    : righe.length ? "" : "Whisper non ha sentito nessuna voce in questo audio.";
   if (fatto) scriviCustodia();
 }
 
@@ -97,27 +99,56 @@ function scriviCustodia() {
 
 function scriviTesto() {
   $("testo").classList.toggle("correzione", correggendo);
-  $("testo").classList.toggle("senza-tempi", intero !== null);
   $("testo").replaceChildren();
-  if (intero === null) aggiungiRighe(0);
-  else if (correggendo) {
-    const area = el("textarea", { "aria-label": "Testo", oninput: () => allarga(area) });
-    area.value = intero;
-    $("testo").append(area);
-    allarga(area);
-  } else {
-    $("testo").append(...intero.split(/\n[^\S\n]*(?:\n[^\S\n]*)+/).filter((p) => p.trim()).map((p) => el("p", { class: "corpo" }, p)));
-  }
+  aggiungiRighe(0);
+  sfoglia();
 }
 
-// alta quanto il testo che contiene, dove il CSS da solo non sa farlo
-function allarga(area) {
-  if (CSS.supports("field-sizing: content")) return;
-  const punto = scrollY;
-  area.style.height = "auto";
-  area.style.height = `${area.scrollHeight}px`;
-  scrollTo(0, punto);
+// --- pagine -------------------------------------------------------------------------------------
+
+// Il testo è impaginato in colonne alte quanto lo schermo, una dopo l'altra verso destra: cambiare pagina è spostarle
+let pagina = 0;
+const barra = creaBarra((passo) => vaiA(pagina + passo));
+document.querySelector(".barra-lettura").prepend(barra.nodo);
+
+const passo = () => $("testo").clientWidth + (parseFloat(getComputedStyle($("testo")).columnGap) || 0);
+const quante = () => Math.max(1, Math.ceil(($("testo").scrollWidth + passo() - $("testo").clientWidth) / passo() - 0.02));
+
+// `cosa`: un elemento o un intervallo di testo
+function paginaDi(cosa) {
+  const r = cosa.getClientRects()[0];
+  return r ? Math.max(0, Math.floor((r.left - $("testo").getBoundingClientRect().left + 2) / passo())) : 0;
 }
+
+function vaiA(n) {
+  const totale = quante();
+  pagina = Math.max(0, Math.min(n, totale - 1));
+  $("testo").style.translate = `${-pagina * passo()}px 0`;
+  barra.segna(pagina, totale);
+}
+
+function sfoglia() { if ($("testo").offsetParent) vaiA(pagina); }
+
+// cambia lo spazio (telefono girato, tastiera aperta): si resta sulla riga in alto, o su quella che si corregge
+let larga = 0, alta = 0;
+new ResizeObserver(() => {
+  const scritta = $("testo").contains(document.activeElement) ? document.activeElement : null;
+  const { clientWidth: l, clientHeight: a } = $("pagina");
+  if (l === larga && a === alta) return;
+  const prima = scritta ?? inAlto;
+  [larga, alta] = [l, a];
+  if (l && a) vaiA(prima?.isConnected ? paginaDi(prima) : pagina);
+}).observe($("pagina"));
+let inAlto = null;             // la prima riga della pagina, segnata ogni volta che si gira
+new MutationObserver(() => {
+  inAlto = pagina ? [...$("testo").querySelectorAll("[data-riga]")].find((c) => paginaDi(c) >= pagina) ?? $("testo").lastElementChild : null;
+}).observe($("testo"), { attributes: true, attributeFilter: ["style"] });
+
+$("testo").addEventListener("focusin", (e) => vaiA(paginaDi(e.target)));
+$("testo").addEventListener("input", () => {
+  const dove = getSelection().rangeCount && getSelection().getRangeAt(0);
+  vaiA(dove && dove.getClientRects().length ? paginaDi(dove) : pagina);
+});
 
 // un paragrafo ha l'ora nel margine e una <span> per segmento: i tempi restano agganciati anche dentro la frase
 function aggiungiRighe(da) {
@@ -153,27 +184,28 @@ async function segui() {
   if (meta && !attivo(meta) && meta.stato !== "completato") { apriLettura(job.id, $("trova").value); return; }      // errore, annullata, sparita
   const alLavoro = meta && attivo(meta) && attivo(nuovo);
   if (alLavoro) {
-    const inFondo = innerHeight + scrollY > document.documentElement.scrollHeight - 160;
+    const inFondo = pagina >= quante() - 1;
     const prima = righe.length;
     job = meta;
     righe.push(...nuovo.righe);
     if (nuovo.righe.length) aggiungiRighe(prima);
-    if ($("trova").value) cercaNelTesto();
     scriviTestata();
-    if (inFondo && prima) scrollTo({ top: document.documentElement.scrollHeight, behavior: "smooth" });
+    sfoglia();
+    if ($("trova").value) cercaNelTesto();
+    else if (inFondo && prima) vaiA(quante() - 1);
   }
   timer = setTimeout(segui, meta && !alLavoro ? 300 : 3000);       // finito proprio tra una richiesta e l'altra: si richiede subito
 }
 
-const testoIntero = () => intero ?? righe.reduce((t, r, i) => t + (i ? (r.capoverso ? "\n\n" : " ") : "") + r.testo, "");
+const testoIntero = () => righe.reduce((t, r, i) => t + (i ? (r.capoverso ? "\n\n" : " ") : "") + r.testo, "");
 
 $("copia").addEventListener("click", async () => {
   try {
     await navigator.clipboard.writeText(testoIntero());
-    messaggio(intero === null ? "Testo copiato, senza i tempi." : "Testo copiato.");
+    messaggio("Testo copiato, senza i tempi.");
   } catch { messaggio("Il browser non permette di copiare: usa Scarica."); }
 });
-$("scarica").addEventListener("click", () => apriScarica(job, intero === null));
+$("scarica").addEventListener("click", () => apriScarica(job));
 
 // --- ricerca nel testo -------------------------------------------------------------------------
 
@@ -197,7 +229,7 @@ function cercaNelTesto() {
       intervalli.push(r);
     }
   }
-  attuale = intervalli.findIndex((r) => r.getBoundingClientRect().top > 0);
+  attuale = intervalli.findIndex((r) => paginaDi(r) >= pagina);
   if (attuale < 0) attuale = intervalli.length - 1;
   mostraTrovato(cercate.length > 1);
 }
@@ -211,8 +243,7 @@ function mostraTrovato(cercando) {
   $("trovati").textContent = !cercando ? "" : intervalli.length ? `${attuale + 1} di ${intervalli.length}${intervalli.length < MASSIMI ? "" : "+"}` : "niente";
   $("trova-prima").hidden = $("trova-dopo").hidden = intervalli.length < 2;
   if (attuale < 0) return;
-  const r = intervalli[attuale].getBoundingClientRect();
-  if (r.top < 160 || r.bottom > innerHeight - 140) scrollBy({ top: r.top - innerHeight / 3 });
+  vaiA(paginaDi(intervalli[attuale]));
 }
 
 function vaiAlTrovato(passo) {
@@ -232,31 +263,29 @@ const prova = document.createElement("p");
 prova.setAttribute("contenteditable", "plaintext-only");
 const SOLO_TESTO = prova.contentEditable === "plaintext-only" ? "plaintext-only" : "true";
 
-// con i tempi una riga per segmento, altrimenti il testo intero
-const corretto = () => (intero === null ? { righe: [...$("testo").querySelectorAll("[contenteditable]")].map((c) => c.textContent) }
-  : { testo: $("testo").firstElementChild.value });
+// una riga per segmento
+const corretto = () => ({ righe: [...$("testo").querySelectorAll("[contenteditable]")].map((c) => c.textContent) });
 
 export function correzioniAperte() {
   if (!correggendo) return false;
-  const c = corretto();
-  return c.righe ? c.righe.some((t, i) => t !== righe[i].testo) : c.testo !== intero;
+  return corretto().righe.some((t, i) => t !== righe[i].testo);
 }
 
-// riscrive il testo senza perdere il punto: la prima riga visibile resta dov'era
+// riscrive il testo senza perdere il punto: si resta alla prima riga della pagina
 function rifai(cambia) {
-  const visibile = [...$("testo").querySelectorAll("[data-riga]")].find((c) => c.getBoundingClientRect().bottom > 150);
-  const riga = visibile?.dataset.riga, prima = visibile?.getBoundingClientRect().top;
+  const visibile = [...$("testo").querySelectorAll("[data-riga]")].find((c) => paginaDi(c) >= pagina);
+  const riga = visibile?.dataset.riga;
   cambia();
   scriviTestata();
   scriviTesto();
   const dopo = $("testo").querySelector(`[data-riga="${riga}"]`);
-  if (dopo && scrollY > 0) scrollBy({ top: dopo.getBoundingClientRect().top - prima, behavior: "instant" });
+  if (dopo && pagina) vaiA(paginaDi(dopo));
   return dopo;
 }
 
 function modo(correzione) {
   const dopo = rifai(() => { correggendo = correzione; });
-  if (correzione) (dopo ?? $("testo").querySelector("[contenteditable], textarea"))?.focus({ preventScroll: true });
+  if (correzione) (dopo ?? $("testo").querySelector("[contenteditable]"))?.focus({ preventScroll: true });
   else $("correggi").focus({ preventScroll: true });
 }
 
@@ -279,9 +308,9 @@ async function salva() {
 
 $("testo").addEventListener("keydown", (e) => {
   if (!correggendo) return;
-  if (e.key === "Enter" && intero === null) {      // una riga per segmento: Invio passa alla prossima
+  if (e.key === "Enter") {      // una riga per segmento: Invio passa alla prossima
     e.preventDefault();
-    e.target.closest("p").nextElementSibling?.lastElementChild.focus();
+    e.target.closest("p").nextElementSibling?.lastElementChild.focus({ preventScroll: true });
   } else if (e.key === "s" && (e.ctrlKey || e.metaKey)) {
     e.preventDefault();
     salva();
@@ -290,6 +319,7 @@ $("testo").addEventListener("keydown", (e) => {
 
 // --- titolo, progetto, scadenza, eliminazione ----------------------------------------------------------
 
+$("altro").addEventListener("click", () => $("custodia").showModal());
 $("titolo").contentEditable = SOLO_TESTO;
 $("titolo").addEventListener("keydown", (e) => {
   if (e.key === "Escape") $("titolo").textContent = job.titolo;
@@ -310,5 +340,5 @@ $("titolo").addEventListener("blur", async () => {
 $("progetto-testo").addEventListener("change", async (e) => { await mettiIn([job], Number(e.target.value) || null); scriviTestata(); });
 $("conserva").addEventListener("click", async () => { await conserva([job], Boolean(job.testo_scade_il)); scriviTestata(); });
 $("prolunga").addEventListener("click", async () => { await conserva([job], false); scriviTestata(); });
-$("elimina").addEventListener("click", async () => { if (await elimina([job])) location.hash = ""; });
-$("annulla-lavoro").addEventListener("click", async () => { if (await annulla(job)) location.hash = ""; });
+$("elimina").addEventListener("click", async () => { if (await elimina([job])) location.hash = "#raccolta"; });
+$("annulla-lavoro").addEventListener("click", async () => { if (await annulla(job)) location.hash = "#corso"; });

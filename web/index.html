@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#FFFFFF">
 <title>Trascrivo</title>
@@ -34,6 +34,13 @@
     <symbol id="i-cerca" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></g></symbol>
     <symbol id="i-indietro" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-chiudi" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-prima" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-dopo" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-corso" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></g></symbol>
+    <symbol id="i-raccolta" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM9 11h7M9 15h7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-utenti" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6M16 4.5a4 4 0 0 1 0 7M18 14.5c2.5.8 4 2.7 4 5.5"/></g></symbol>
+    <symbol id="i-altro" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></g></symbol>
+    <symbol id="i-esci" viewBox="0 0 24 24"><path d="M14 4H5v16h9M10 12h11M17 8l4 4-4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-su" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-giu" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-spunta" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
@@ -45,13 +52,21 @@
 
 <!-- in alto, su tutte le pagine tranne l'accesso -->
 <header id="testata" class="testata" hidden>
-  <a class="marchio" href="#" aria-label="Trascrivo, torna alla raccolta">
+  <a class="marchio" href="#" aria-label="Trascrivo, torna a Registra">
     <span class="segno" aria-hidden="true"><svg class="icona"><use href="#i-onde"/></svg></span>
     <span class="nome-e-data"><b>trascrivo</b><span id="oggi"></span></span>
   </a>
   <button type="button" id="tema" class="tondo"><svg class="icona sole" aria-hidden="true"><use href="#i-sole"/></svg><svg class="icona luna" aria-hidden="true"><use href="#i-luna"/></svg></button>
   <button type="button" id="chi" class="utente" popovertarget="menu"><span></span><svg class="icona" aria-hidden="true"><use href="#i-giu"/></svg></button>
 </header>
+
+<!-- le sezioni: in alto sul pc, in basso sul telefono -->
+<nav id="schede" class="schede" aria-label="Sezioni" hidden>
+  <a href="#" data-vista="vista-registra"><svg class="icona" aria-hidden="true"><use href="#i-microfono"/></svg>Registra</a>
+  <a href="#corso" data-vista="vista-corso"><svg class="icona" aria-hidden="true"><use href="#i-corso"/></svg>In corso<b id="quanti-corso" hidden></b></a>
+  <a href="#raccolta" data-vista="vista-raccolta"><svg class="icona" aria-hidden="true"><use href="#i-raccolta"/></svg>Raccolta</a>
+  <a href="#amministrazione" data-vista="vista-admin" id="apri-admin" hidden><svg class="icona" aria-hidden="true"><use href="#i-utenti"/></svg>Admin</a>
+</nav>
 
 <!-- accesso e invito -->
 <main id="vista-ingresso" class="ingresso" hidden>
@@ -107,9 +122,9 @@
   </section>
 </main>
 
-<!-- applicazione: registra o carica, i lavori in corso, la raccolta -->
-<div id="vista-app" hidden>
-  <header class="avvio">
+<!-- registra o carica -->
+<main id="vista-registra" class="vista" hidden>
+  <div class="avvio">
     <h1 id="saluto" class="saluto">Ciao</h1>
     <div class="sorgenti">
       <button type="button" id="registra" class="sorgente"><span class="testina"><svg class="icona" aria-hidden="true"><use href="#i-microfono"/></svg></span>Registra</button>
@@ -132,27 +147,36 @@
       </fieldset>
     </div>
     <p id="limiti" class="limiti-file"></p>
-  </header>
+    <p class="limiti-file">L'audio si cancella appena la trascrizione è finita. Il testo resta <span class="giorni"></span> giorni, o per
+      sempre se lo conservi. Rileggilo: qualche parola può essere sbagliata.</p>
+  </div>
+</main>
 
-  <main>
-    <section id="sezione-coda" class="sezione coda" aria-labelledby="titolo-coda" hidden>
-      <h2 id="titolo-coda">In lavorazione</h2>
-      <ul id="caricamenti" class="lavori pannello" aria-label="File in arrivo"></ul>
-      <ul id="job" class="lavori pannello" aria-label="Trascrizioni in corso"></ul>
-    </section>
+<!-- file che si stanno caricando e trascrizioni non ancora finite -->
+<main id="vista-corso" class="vista elenco" hidden>
+  <h1>In corso</h1>
+  <div class="spazio">
+    <ul id="caricamenti" class="lavori pannello" aria-label="File in arrivo"></ul>
+    <ul id="job" class="lavori pannello" aria-label="Trascrizioni in corso"></ul>
+  </div>
+  <div id="niente-corso" class="vuoto pannello">
+    <b>Nessun lavoro in corso</b>
+    <p>Registra o scegli un audio: qui vedi a che punto è.</p>
+    <a class="bottone primario" href="#">Registra</a>
+  </div>
+</main>
 
-    <section class="sezione" aria-labelledby="titolo-raccolta">
+<!-- i testi finiti -->
+<main id="vista-raccolta" class="vista elenco" hidden>
       <div class="sezione-testa">
-        <h2 id="titolo-raccolta">Raccolta</h2>
-        <button type="button" id="importa" class="bottone"><svg class="icona" aria-hidden="true"><use href="#i-carica"/></svg><span>Importa<i> .txt</i></span></button>
+        <h1 id="titolo-raccolta">Raccolta</h1>
         <button type="button" id="gestisci-progetti" class="bottone" aria-label="Progetti e glossari"><svg class="icona" aria-hidden="true"><use href="#i-progetto"/></svg><span>Progetti</span></button>
-        <input type="file" id="file-testo" accept=".txt,text/plain" multiple hidden>
         <form class="cerca" id="form-cerca" role="search">
           <svg class="icona" aria-hidden="true"><use href="#i-cerca"/></svg>
           <input type="search" id="cerca" aria-label="Cerca nei titoli e nei testi" placeholder="Cerca nei titoli e nei testi" autocomplete="off" maxlength="200" enterkeyhint="search">
         </form>
       </div>
-      <div id="filtro-progetti" class="pillole" role="group" aria-label="Mostra un progetto"></div>
+      <div class="fila"><div id="filtro-progetti" class="pillole" role="group" aria-label="Mostra un progetto"></div></div>
       <div id="riga-elenco" class="riga-elenco" hidden>
         <label class="scegli-tutti"><input type="checkbox" id="scegli-tutti" class="casella" aria-label="Scegli tutti i testi mostrati"><span id="conteggio" role="status"></span></label>
         <label class="ordina">Ordina per
@@ -166,24 +190,13 @@
           </select>
         </label>
       </div>
-      <ul id="testi" class="testi pannello" aria-label="Testi"></ul>
+      <div class="spazio"><ul id="testi" class="testi pannello" aria-label="Testi"></ul></div>
       <p id="nessun-testo" class="nessuno" role="status" hidden></p>
       <div id="raccolta-vuota" class="vuoto pannello" hidden>
         <b>Ancora nessun testo</b>
-        <p>I testi finiti arrivano qui da soli. Se hai già dei .txt puoi importarli subito.</p>
-        <button type="button" id="importa-primo" class="bottone primario">Importa i .txt</button>
+        <p>Le trascrizioni finite arrivano qui da sole.</p>
+        <a class="bottone primario" href="#">Registra</a>
       </div>
-      <div class="avvertenze">
-        <p>Se incolli una trascrizione in un servizio AI esterno, i dati escono dal controllo di questo servizio.
-          Non condividere dati sensibili e ricorda che le persone registrate (docenti, colleghi) dovrebbero essere
-          informate. L'uso è a tuo carico.</p>
-        <p>La trascrizione automatica può contenere errori: rileggila prima di usarla. L'audio viene cancellato appena
-          la trascrizione è finita. Il testo resta <span class="giorni"></span> giorni e poi si cancella da solo, a
-          meno che tu non lo conservi.</p>
-      </div>
-    </section>
-  </main>
-
   <div id="barra-scelta" class="barra-scelta" role="toolbar" aria-label="Testi scelti" hidden>
     <p><b id="quanti" aria-hidden="true"></b><span id="scelti" aria-hidden="true"></span><span id="quanti-voce" class="solo-voce" role="status"></span></p>
     <button type="button" id="scelta-sposta" class="bottone"><svg class="icona" aria-hidden="true"><use href="#i-progetto"/></svg>Sposta</button>
@@ -192,31 +205,24 @@
     <button type="button" id="scelta-scarica" class="bottone primario"><svg class="icona" aria-hidden="true"><use href="#i-scarica"/></svg>Scarica</button>
     <button type="button" id="scelta-niente" class="tondo" aria-label="Togli la scelta" title="Togli la scelta"><svg class="icona" aria-hidden="true"><use href="#i-chiudi"/></svg></button>
   </div>
-</div>
+</main>
 
 <div id="menu" class="menu" popover>
   <p id="menu-email"></p>
   <button type="button" id="avvisi" aria-pressed="false"><span>Avvisami a fine lavoro</span><i class="spia" aria-hidden="true"></i></button>
   <button type="button" id="cambia-password">Cambia password</button>
-  <a href="#amministrazione" id="apri-admin" hidden>Amministrazione</a>
-  <button type="button" id="esci">Esci</button>
+  <hr>
+  <button type="button" id="esci"><span>Esci dall'account</span><svg class="icona" aria-hidden="true"><use href="#i-esci"/></svg></button>
 </div>
 
 <!-- lettura di un testo, anche mentre il worker lo scrive -->
-<main id="vista-lettura" class="lettura" hidden>
+<main id="vista-lettura" class="vista lettura" hidden>
   <header class="lettura-testa">
-    <a class="indietro" href="#"><svg class="icona" aria-hidden="true"><use href="#i-indietro"/></svg>Raccolta</a>
-    <h1><span id="titolo" role="textbox" aria-label="Titolo" contenteditable="true" spellcheck="false" enterkeyhint="done"></span></h1>
-    <p id="dettagli"></p>
-    <div id="custodia" class="custodia">
-      <p id="scadenza"></p>
-      <button type="button" id="conserva" class="bottone"></button>
-      <button type="button" id="prolunga" class="bottone"></button>
-      <label class="progetto-testo">Progetto <select id="progetto-testo"></select></label>
+    <a id="indietro" class="tondo" href="#raccolta" aria-label="Torna indietro" title="Torna indietro"><svg class="icona" aria-hidden="true"><use href="#i-indietro"/></svg></a>
+    <div class="nome-testo">
+      <h1><span id="titolo" role="textbox" aria-label="Titolo" contenteditable="true" spellcheck="false" enterkeyhint="done"></span></h1>
+      <p id="dettagli"></p>
     </div>
-    <div id="onde-lettura" class="onde" aria-hidden="true" hidden></div>
-  </header>
-  <div class="barra-lettura">
     <form id="form-trova" class="cerca" role="search">
       <svg class="icona" aria-hidden="true"><use href="#i-cerca"/></svg>
       <input type="search" id="trova" aria-label="Cerca in questo testo" placeholder="Cerca nel testo" autocomplete="off" maxlength="200" enterkeyhint="search">
@@ -224,11 +230,19 @@
       <button type="button" id="trova-prima" aria-label="Risultato precedente"><svg class="icona" aria-hidden="true"><use href="#i-su"/></svg></button>
       <button type="button" id="trova-dopo" aria-label="Risultato successivo"><svg class="icona" aria-hidden="true"><use href="#i-giu"/></svg></button>
     </form>
+  </header>
+  <article class="foglio">
+    <div id="onde-lettura" class="onde" aria-hidden="true" hidden></div>
+    <p id="nota-testo" role="status"></p>
+    <div id="pagina"><div id="testo"></div></div>
+  </article>
+  <footer class="barra-lettura">
     <div class="azioni" id="azioni-lettura">
-      <button type="button" id="copia" class="bottone"><svg class="icona" aria-hidden="true"><use href="#i-copia"/></svg>Copia tutto</button>
+      <button type="button" id="copia" class="bottone"><svg class="icona" aria-hidden="true"><use href="#i-copia"/></svg>Copia</button>
       <button type="button" id="correggi" class="bottone"><svg class="icona" aria-hidden="true"><use href="#i-matita"/></svg>Correggi</button>
-      <button type="button" id="elimina" class="bottone"><svg class="icona" aria-hidden="true"><use href="#i-cestino"/></svg>Elimina</button>
       <button type="button" id="scarica" class="bottone primario"><svg class="icona" aria-hidden="true"><use href="#i-scarica"/></svg>Scarica</button>
+      <button type="button" id="elimina" class="bottone"><svg class="icona" aria-hidden="true"><use href="#i-cestino"/></svg>Elimina</button>
+      <button type="button" id="altro" class="bottone"><svg class="icona" aria-hidden="true"><use href="#i-altro"/></svg>Altro</button>
     </div>
     <div class="azioni" id="azioni-correzione" hidden>
       <button type="button" id="annulla-correzione" class="bottone"><svg class="icona" aria-hidden="true"><use href="#i-chiudi"/></svg>Lascia com'era</button>
@@ -237,44 +251,65 @@
     <div class="azioni" id="azioni-diretta" hidden>
       <button type="button" id="annulla-lavoro" class="bottone"><svg class="icona" aria-hidden="true"><use href="#i-chiudi"/></svg>Annulla</button>
     </div>
-  </div>
-  <article class="foglio">
-    <p id="nota-testo" role="status"></p>
-    <div id="testo"></div>
-  </article>
+  </footer>
 </main>
 
-<!-- amministrazione: solo metadati, mai titoli o testi degli altri -->
-<main id="vista-admin" class="amministrazione" hidden>
-  <header class="lettura-testa">
-    <a class="indietro" href="#"><svg class="icona" aria-hidden="true"><use href="#i-indietro"/></svg>Raccolta</a>
+<!-- amministrazione: solo conti, mai titoli o testi degli altri -->
+<main id="vista-admin" class="vista elenco amministrazione" hidden>
+  <div class="sezione-testa">
     <h1>Amministrazione</h1>
-  </header>
-  <section class="sezione">
-    <h2>Coda</h2>
-    <p>I lavori attivi e quelli delle ultime 24 ore di tutti gli utenti. Priorità più alta = prima; i tuoi partono da
-      10, quelli degli utenti da 0.</p>
-    <ul id="admin-coda" class="lavori pannello"></ul>
-    <h2>Invita un utente</h2>
+    <div class="interruttore tasti" role="group" aria-label="Cosa mostrare">
+      <button type="button" data-scheda="utenti" aria-pressed="true">Utenti</button>
+      <button type="button" data-scheda="coda" aria-pressed="false">Coda</button>
+      <button type="button" data-scheda="inviti" aria-pressed="false">Inviti</button>
+    </div>
+  </div>
+  <section id="scheda-utenti" class="scheda" aria-label="Utenti">
+    <div id="numeri" class="numeri"></div>
+    <div class="spazio"><ul id="admin-utenti" class="lavori pannello"></ul></div>
+  </section>
+  <section id="scheda-coda" class="scheda" aria-label="Coda" hidden>
+    <p>I lavori di tutti, da ieri a oggi. Chi ha la priorità più alta passa prima: tu parti da 10, gli altri da 0.</p>
+    <div class="spazio"><ul id="admin-coda" class="lavori pannello"></ul></div>
+  </section>
+  <section id="scheda-inviti" class="scheda" aria-label="Inviti" hidden>
     <form id="form-nuovo-invito" class="modulo-invito">
-      <label>Email <input type="email" name="email" autocomplete="off" maxlength="320" required></label>
-      <label>Ruolo <select name="ruolo"><option value="user">Utente</option><option value="admin">Amministratore</option></select></label>
-      <button type="submit" class="bottone primario">Crea il link di invito</button>
+      <label>Email di chi vuoi invitare <input type="email" name="email" autocomplete="off" maxlength="320" required></label>
+      <button type="submit" class="bottone primario">Crea il link</button>
     </form>
     <div id="link-invito" class="avviso-invito" role="status" hidden></div>
-    <ul id="admin-inviti" class="lavori pannello"></ul>
-    <h2>Utenti</h2>
-    <p>Limiti vuoti = valori predefiniti del server.</p>
-    <ul id="admin-utenti" class="lavori pannello"></ul>
+    <div class="spazio"><ul id="admin-inviti" class="lavori pannello"></ul></div>
   </section>
 </main>
+
+<dialog id="dialogo-limiti" class="dialogo" aria-labelledby="limiti-titolo">
+  <h2 id="limiti-titolo"></h2>
+  <p>Lascia vuoto per usare i limiti normali.</p>
+  <form id="form-limiti">
+    <label>MB per file <input type="number" name="max_mb" min="1" max="100000" placeholder="normale"></label>
+    <label>Minuti per file <input type="number" name="max_minuti" min="1" max="100000" placeholder="normale"></label>
+    <label>File al giorno <input type="number" name="max_job_giorno" min="1" max="100000" placeholder="normale"></label>
+    <div class="azioni">
+      <button type="button" class="bottone" id="chiudi-limiti">Annulla</button>
+      <button type="submit" class="bottone primario">Salva</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="custodia" class="dialogo" aria-labelledby="custodia-titolo">
+  <h2 id="custodia-titolo">Scadenza e progetto</h2>
+  <p id="scadenza"></p>
+  <div class="in-colonna">
+    <button type="button" id="conserva" class="bottone"></button>
+    <button type="button" id="prolunga" class="bottone"></button>
+  </div>
+  <label class="progetto-testo">Progetto <select id="progetto-testo"></select></label>
+  <form method="dialog" class="azioni"><button class="bottone primario">Fatto</button></form>
+</dialog>
 
 <dialog id="dialogo-scarica" class="dialogo" aria-labelledby="scarica-titolo">
   <h2 id="scarica-titolo"></h2>
   <ul id="formati" class="formati"></ul>
-  <p>Se incolli una trascrizione in un servizio AI esterno, i dati escono dal controllo di questo servizio.
-    Non condividere dati sensibili e ricorda che le persone registrate (docenti, colleghi) dovrebbero essere
-    informate. L'uso è a tuo carico.</p>
   <form method="dialog" class="azioni"><button class="bottone">Chiudi</button></form>
 </dialog>
 
@@ -293,6 +328,7 @@
   <h2 id="progetti-titolo">Progetti e glossari</h2>
   <p>Un progetto tiene insieme i testi della stessa cosa, per esempio un corso o un cliente. Nel glossario metti i nomi e
     i termini difficili da scrivere giusti, uno per riga o separati da virgola: al massimo circa 500 caratteri.</p>
+  <label>Quale <select id="quale-progetto"></select></label>
   <ul id="elenco-progetti"></ul>
   <form id="form-progetto" class="progetto">
     <h3>Nuovo progetto</h3>
@@ -329,7 +365,7 @@
   </form>
 </dialog>
 
-<div id="lascia" class="lascia" aria-hidden="true" hidden><p>Lascia qui <small>gli audio da trascrivere e i .txt da mettere nella raccolta</small></p></div>
+<div id="lascia" class="lascia" aria-hidden="true" hidden><p>Lascia qui <small>gli audio da trascrivere</small></p></div>
 <div id="messaggio" class="messaggio" role="status"></div>
 </body>
 </html>

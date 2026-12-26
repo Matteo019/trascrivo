@@ -3,10 +3,12 @@
 import { $, api, attivo, chiedi, data, disegnaElenco, el, messaggio, minuti, percento, PUNTO, sessione, tondo } from "./comune.js";
 import { avvisaFine } from "./avvisi.js";
 import { colore, nomeProgetto } from "./progetti.js";
+import { creaPagine } from "./pagine.js";
 import { aggiornaRaccolta, titoloDi } from "./raccolta.js";
 
 let lavori = [];
 let timer = 0;
+creaPagine($("job").parentElement, () => [...$("caricamenti").children, ...$("job").children]);
 
 export async function aggiornaCoda() {
   clearTimeout(timer);
@@ -27,12 +29,17 @@ async function finiti(usciti) {
   if (!usciti.length) return;
   const pronti = await aggiornaRaccolta();
   const falliti = usciti.filter((j) => lavori.some((n) => n.id === j.id));
-  avvisaFine(usciti.filter((j) => pronti.has(j.id)).length, falliti.length);
+  const riusciti = usciti.filter((j) => pronti.has(j.id));
+  avvisaFine(riusciti.length, falliti.length, riusciti.length === 1 ? () => { location.hash = `#testo=${riusciti[0].id}`; } : null);
 }
 
 function disegna() {
   disegnaElenco($("job"), lavori, (j) => [j, colore(j.progetto_id), nomeProgetto(j.progetto_id)], riga);
-  $("sezione-coda").hidden = !lavori.length && !$("caricamenti").children.length;
+  const quanti = lavori.filter(attivo).length + $("caricamenti").children.length, niente = !lavori.length && !$("caricamenti").children.length;
+  $("quanti-corso").textContent = String(quanti);
+  $("quanti-corso").hidden = !quanti;
+  $("niente-corso").hidden = !niente;
+  $("job").parentElement.hidden = niente;
 }
 new MutationObserver(disegna).observe($("caricamenti"), { childList: true });
 

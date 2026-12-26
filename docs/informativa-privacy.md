@@ -24,7 +24,7 @@ vocale eseguito in locale (Whisper). Audio e testo **non vengono inviati a servi
 intelligenza artificiale di terzi**.
 
 I testi finiti restano in una raccolta personale, dove l'utente può leggerli, correggerli, ordinarli in
-progetti, cercarli e scaricarli. Nella raccolta può importare anche file di testo (.txt) che ha già.
+progetti, cercarli e scaricarli.
 
 ## 3. Quali dati trattiamo
 
@@ -32,10 +32,12 @@ progetti, cercarli e scaricarli. Nella raccolta può importare anche file di tes
 |---|---|---|
 | Email, nome, password (salvata solo come hash Argon2) | Creare e proteggere l'account | Finché l'account esiste [definire la cancellazione degli account inattivi] |
 | File audio caricati o registrati | Fare la trascrizione | **Cancellati appena la trascrizione è terminata**, anche in caso di errore o annullamento |
-| Testo delle trascrizioni, anche parziale durante il lavoro, con le correzioni dell'utente; testo dei file .txt importati | Permettere all'utente di leggerlo, correggerlo, cercarlo e scaricarlo | **[7] giorni**, che l'utente può prolungare, oppure **senza scadenza** se sceglie "Conserva"; meno se lo elimina prima con il pulsante "Elimina" |
+| Testo delle trascrizioni, anche parziale durante il lavoro, con le correzioni dell'utente | Permettere all'utente di leggerlo, correggerlo, cercarlo e scaricarlo | **[7] giorni**, che l'utente può prolungare, oppure **senza scadenza** se sceglie "Conserva"; meno se lo elimina prima con il pulsante "Elimina" |
 | Titolo del testo (proposto dal nome del file, modificabile) | Riconoscere e cercare i testi | Come il testo |
 | Dati del job (stato, date, durata dell'audio, lingua, progetto, eventuale errore tecnico) | Gestire la coda e l'assistenza | Come il testo; i job falliti o annullati per [7] giorni |
 | Progetti: nome e glossario (parole scritte dall'utente) | Ordinare i testi e migliorare il riconoscimento dei termini tecnici | Finché l'utente non elimina il progetto |
+| Conti di utilizzo: file e minuti di audio al giorno, data dell'ultimo uso | Far vedere all'amministratore quanto viene usato il servizio | Finché l'account esiste [valutare un limite] |
+| Indirizzo del dispositivo presso il servizio di notifiche del browser, solo se l'utente attiva gli avvisi | Avvisare a fine lavoro | Finché l'utente li spegne, esce o la sessione scade |
 | Cookie tecnico di sessione | Tenere l'utente collegato | Fino all'uscita o a [7] giorni |
 | Impronte (hash) di indirizzo IP ed email dei tentativi di accesso falliti | Proteggere gli account da tentativi ripetuti | 24 ore |
 | Indirizzo IP in chiaro dei tentativi di accesso falliti, nei log tecnici del server | Accorgersi di chi prova a entrare senza averne diritto | Finché restano negli ultimi 15 MB di log, poi si cancellano da soli [indicare all'incirca quanto tempo è] |
@@ -45,8 +47,8 @@ cambiarlo quando vuole. I log tecnici del servizio contengono identificativi int
 tentativi di accesso falliti, mai testi, titoli, nomi dei file, parole cercate o email.
 
 Nel browser dell'utente, oltre al cookie di sessione, restano soltanto tre preferenze: se è collegato, se
-vuole gli avvisi a fine lavoro e in che ordine vuole vedere i testi. Gli avvisi li crea la pagina stessa,
-senza passare da servizi esterni, e non contengono titoli né testi.
+vuole gli avvisi a fine lavoro e in che ordine vuole vedere i testi. Gli avvisi
+arrivano dal servizio di notifiche del browser (vedi il punto 6) e non contengono titoli né testi.
 
 Non usiamo cookie di profilazione, strumenti di analisi o pubblicità. I dati non vengono usati per
 addestrare modelli né per altri scopi.
@@ -70,7 +72,10 @@ per account e trascrizioni; legittimo interesse alla sicurezza (art. 6.1.f) per 
   prima di inoltrarlo al server. Cloudflare non conserva i contenuti come parte del servizio, ma è un
   fornitore che tratta i dati in transito. [Verificare con il consulente le condizioni contrattuali (DPA) e
   i trasferimenti extra UE.]
-- **L'amministratore del servizio** vede l'elenco degli utenti e lo stato dei job (data, durata, esito), ma il
+- **Il servizio di notifiche del browser** (Google, Mozilla, Apple o Microsoft), solo se l'utente attiva gli
+  avvisi: riceve un segnale vuoto che sveglia il dispositivo, senza titoli né testi.
+- **L'amministratore del servizio** vede l'elenco degli utenti, quanto usano il servizio (file, minuti, spazio,
+  ultimo uso) e lo stato dei job (data, durata, esito), ma il
   servizio **non gli mostra titoli, testi e progetti** degli altri utenti. Ha accesso tecnico al server e
   quindi, in linea di principio, ai dati memorizzati. [Descrivere le misure organizzative adottate.]
 - Nessun altro destinatario. I dati non vengono venduti né ceduti.
@@ -90,8 +95,6 @@ reclamo al Garante per la protezione dei dati personali (www.garanteprivacy.it).
 
 ## 9. Avvertenze
 
-- Se copi una trascrizione in un servizio esterno (per esempio un'intelligenza artificiale online), i dati
-  escono dal controllo di questo servizio e valgono le condizioni di quel servizio.
 - La trascrizione automatica può contenere errori.
 
 ## 10. Modifiche

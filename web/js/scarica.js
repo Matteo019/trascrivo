@@ -9,7 +9,6 @@ const FORMATI = [
   ["Sottotitoli", ".srt", "srt"],
   ["Sottotitoli per il web", ".vtt", "vtt"],
 ];
-const SENZA_TEMPI = [["Testo", ".txt", "txt"], ["Word", ".docx", "docx"]];
 
 function mostra(titolo, voci) {
   $("scarica-titolo").textContent = titolo;
@@ -17,8 +16,8 @@ function mostra(titolo, voci) {
   $("dialogo-scarica").showModal();
 }
 
-export function apriScarica(t, conTempi = !t.importato) {
-  mostra("Scarica", (conTempi ? FORMATI : SENZA_TEMPI).map(([nome, estensione, formato]) =>
+export function apriScarica(t) {
+  mostra("Scarica", FORMATI.map(([nome, estensione, formato]) =>
     el("a", { href: `/api/job/${t.id}/testo?formato=${formato}`, download: "" }, el("span", {}, nome), el("b", {}, estensione))));
 }
 

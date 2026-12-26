@@ -17,7 +17,7 @@ import pytest
 from argon2 import PasswordHasher
 from fastapi.testclient import TestClient
 
-from trascrivo import audio, db, repo, sicurezza
+from trascrivo import audio, db, pipeline, repo, sicurezza
 from trascrivo.app import crea_app
 from trascrivo.config import Config
 from trascrivo.worker import Worker
@@ -56,7 +56,7 @@ def url_db(url_server):
 def pool(url_db):
     p = db.crea_pool(url_db, 4)
     with p.connection() as c:
-        c.execute("TRUNCATE utenti, sessioni, progetti, job, inviti, tentativi_accesso RESTART IDENTITY CASCADE")
+        c.execute("TRUNCATE utenti, sessioni, progetti, job, inviti, tentativi_accesso, consumi, avvisi RESTART IDENTITY CASCADE")
     yield p
     p.close()
 
@@ -129,12 +129,6 @@ class Cliente:
         return self.post("/api/job", params=parametri, content=contenuto,
                          headers={"Content-Type": "audio/ogg", "X-Titolo": quote(titolo)})
 
-    def importa(self, contenuto="appunti di prova", titolo="", **parametri):
-        dati = contenuto.encode() if isinstance(contenuto, str) else contenuto
-        return self.post("/api/testi", params=parametri, content=dati,
-                         headers={"Content-Type": "text/plain", "X-Titolo": quote(titolo)})
-
-
     def correggi(self, job_id, **dati):
         """Come la pagina: prima legge il testo, poi rimanda le correzioni con la versione da cui è partita."""
         versione = self.get(f"/api/job/{job_id}/righe").json().get("versione")
@@ -144,6 +138,21 @@ class Cliente:
 @pytest.fixture
 def app(cfg, pool):
     return crea_app(cfg, pool)
+
+
+@pytest.fixture
+def testo_pronto(pool):
+    """Un testo già finito, senza passare dal worker: ogni riga è un segmento di 10 s. Restituisce il suo ID."""
+    def crea(cliente, contenuto="testo di prova", titolo=""):
+        utente = repo.utente_per_email(pool, cliente.get("/api/io").json()["email"])
+        righe = contenuto.split("\n")
+        segmenti = [(i * 10.0, i * 10.0 + 9, r) for i, r in enumerate(righe)]
+        job = repo.crea_job(pool, utente, uuid.uuid4(), None, "it", "small", 10.0 * len(righe), titolo)["id"]
+        with pool.connection() as c:
+            c.execute("UPDATE job SET stato = 'in_elaborazione' WHERE id = %s", (job,))
+        assert repo.completa(pool, job, pipeline.formatta(segmenti), segmenti, 7)
+        return str(job)
+    return crea
 
 
 @pytest.fixture

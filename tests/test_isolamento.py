@@ -93,32 +93,31 @@ def stato_di(cliente):
 
 @pytest.mark.parametrize("chi", ["bruno", "admin"])
 @pytest.mark.parametrize(("operazione", "corpo"), SELEZIONE)
-def test_selezione_mista_tocca_solo_i_propri(utenti, job_completato_di_anna, chi, operazione, corpo):
+def test_selezione_mista_tocca_solo_i_propri(utenti, job_completato_di_anna, testo_pronto, chi, operazione, corpo):
     """Tra gli ID scelti ce n'è uno di anna: chi non è anna non lo legge e non lo cambia, i suoi sì."""
     anna, altro = utenti["anna"], utenti[chi]
     prima = stato_di(anna)
     di_anna = [job_completato_di_anna, job_completato_di_anna.upper(), f"{{{job_completato_di_anna}}}"]
     r = altro.post(f"/api/testi/{operazione}", json={"ids": di_anna, **corpo})
     assert r.status_code == 404 and "frase" not in r.text
-    suo = altro.importa("testo mio", titolo="Mio").json()["id"]
+    suo = testo_pronto(altro, "testo mio", titolo="Mio")
     r = altro.post(f"/api/testi/{operazione}", json={"ids": [*di_anna, suo, "1", None, "' OR 1=1 --"], **corpo})
     assert r.status_code == 200
     if operazione == "scarica":
         with zipfile.ZipFile(io.BytesIO(r.content)) as z:
-            assert {n: z.read(n) for n in z.namelist()} == {"Mio.txt": b"testo mio"}
+            assert {n: z.read(n).strip() for n in z.namelist()} == {"Mio.txt": b"testo mio"}
     else:
         assert [x["id"] for x in r.json()] == [suo]
     assert stato_di(anna) == prima
 
 
-def test_progetto_di_un_altro(utenti, job_completato_di_anna):
-    """Non si mettono testi, propri o altrui, nel progetto di un altro, e nemmeno se ne importano."""
+def test_progetto_di_un_altro(utenti, job_completato_di_anna, testo_pronto):
+    """Non si mettono testi, propri o altrui, nel progetto di un altro."""
     anna, bruno = utenti["anna"], utenti["bruno"]
     di_anna = anna.post("/api/progetti", json={"nome": "Di Anna"}).json()["id"]
     di_bruno = bruno.post("/api/progetti", json={"nome": "Di Bruno"}).json()["id"]
-    suo = bruno.importa().json()["id"]
+    suo = testo_pronto(bruno)
     assert bruno.post("/api/testi/sposta", json={"ids": [suo], "progetto": di_anna}).status_code == 404
-    assert bruno.importa(progetto=di_anna).status_code == 404
     assert bruno.post("/api/testi/sposta", json={"ids": [job_completato_di_anna], "progetto": di_bruno}
                       ).status_code == 404
     assert [t["progetto_id"] for t in bruno.get("/api/testi").json()] == [None]
@@ -142,7 +141,8 @@ def test_senza_accesso(app, utenti):
     assert anonimo.get("/api/job").status_code == 401
     assert anonimo.post("/api/job", content=b"x").status_code == 401
     assert anonimo.get("/api/testi").status_code == 401
-    assert anonimo.post("/api/testi", content=b"x").status_code == 401
+    assert anonimo.post("/api/avvisi", json={"endpoint": "x"}).status_code == 401
+    assert anonimo.get("/api/avvisi/ultimo").status_code == 401
     assert anonimo.post("/api/testi/cerca", json={"parole": "frase"}).status_code == 401
     for metodo, percorso, corpo in CONTENUTO:
         assert chiama(anonimo, metodo, f"/api/job/{uuid.uuid4()}{percorso}", corpo).status_code == 401
@@ -163,7 +163,7 @@ def test_csrf_obbligatorio(utenti):
 def test_csrf_sul_contenuto(utenti, job_completato_di_anna):
     anna = utenti["anna"]
     assert anna.http.post("/api/testi/cerca", json={"parole": "frase"}).status_code == 403      # senza X-CSRF
-    assert anna.http.post("/api/testi", content=b"x").status_code == 403
+    assert anna.http.post("/api/avvisi", json={"endpoint": "x"}).status_code == 403
     for metodo, percorso, corpo in CONTENUTO:
         if metodo != "get":
             r = chiama(anna.http, metodo, f"/api/job/{job_completato_di_anna}{percorso}", corpo)

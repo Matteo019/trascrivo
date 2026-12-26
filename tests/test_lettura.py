@@ -64,10 +64,10 @@ def test_righe_del_testo_finale(utenti, job_completato_di_anna, pool):
         c.execute("UPDATE job SET segmenti = NULL, testo = %s", (vecchio,))
     assert [(r["inizio"], r["testo"], r["capoverso"]) for r in righe(utenti["anna"], job_completato_di_anna)["righe"]
             ] == [(0, "Primo.", True), (12, "Secondo paragrafo.", True), (3700, "Terzo.", True)]
-    # se una riga non ha l'ora non si perde: il testo si mostra intero, senza tempi
+    # una riga senza l'ora non si perde: sta con quella prima
     with pool.connection() as c:
         c.execute("UPDATE job SET testo = %s", (f"{vecchio}Nota a margine.",))
-    assert righe(utenti["anna"], job_completato_di_anna)["testo"].endswith("Terzo.\n\nNota a margine.")
+    assert righe(utenti["anna"], job_completato_di_anna)["righe"][-1]["testo"] == "Terzo. Nota a margine."
 
 
 # --- correzione ----------------------------------------------------------------------
@@ -126,8 +126,7 @@ def test_richieste_troppo_grandi_fermate(app, utenti, job_completato_di_anna, mo
 
 def test_corpi_lunghi_letti_solo_dopo_l_accesso(app, utenti, job_completato_di_anna):
     """Sono oltre ogni limite, ma la risposta è 401: nessuno li ha letti."""
-    for metodo, percorso in (("PUT", f"/api/job/{job_completato_di_anna}/testo"), ("POST", "/api/testi"),
-                             ("POST", "/api/job")):
+    for metodo, percorso in (("PUT", f"/api/job/{job_completato_di_anna}/testo"), ("POST", "/api/job")):
         assert TestClient(app).request(metodo, percorso, content=b"x" * 6_000_000).status_code == 401, percorso
 
 
@@ -143,13 +142,13 @@ def test_testo_non_ancora_pronto(utenti):
 # --- log --------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("parola", ["segretissimo", "corretta a mano", "cercata"])
-def test_log_senza_titoli_ne_testi(utenti, job_completato_di_anna, caplog, parola):
+def test_log_senza_titoli_ne_testi(utenti, job_completato_di_anna, testo_pronto, caplog, parola):
     caplog.set_level(logging.DEBUG)
     anna, url = utenti["anna"], f"/api/job/{job_completato_di_anna}"
     anna.carica(titolo="titolo segretissimo")
     anna.put(f"{url}/titolo", json={"titolo": "altro titolo segretissimo"})
     assert anna.correggi(job_completato_di_anna, righe=["riga corretta a mano"] * 6).status_code == 200
-    anna.importa("un testo corretto a mano, segretissimo", titolo="titolo segretissimo")
+    testo_pronto(anna, "un testo corretta a mano, segretissimo", titolo="titolo segretissimo")
     anna.post("/api/testi/cerca", json={"parole": "parola cercata"})
     anna.get(f"{url}/testo", params={"formato": "docx"})
     ids = {"ids": [t["id"] for t in anna.get("/api/testi").json()]}
