@@ -5,7 +5,7 @@ Si valida tutto all'avvio: un valore sbagliato ferma il servizio con un messaggi
 
 import os
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 LINGUE = ("it", "en", "auto")
@@ -80,6 +80,10 @@ class Config:
     ip_da_cloudflare: bool = False
     giorni_invito: int = 7
     accessi_chiusi: tuple[int, int] | None = None     # (dalle, alle), ora italiana: in mezzo non si entra
+    # copia dei testi di un utente su Seafile; senza chiave non si fa
+    drive_indirizzo: str = ""
+    drive_chiave: str = field(default="", repr=False)
+    drive_utente: str = ""
 
     @property
     def cartella_audio(self) -> Path:
@@ -92,6 +96,16 @@ class Config:
     def crea_cartelle(self):
         for c in (self.cartella_audio, self.cartella_lavoro):
             c.mkdir(parents=True, exist_ok=True)
+
+
+def _drive() -> dict:
+    drive = {"drive_indirizzo": _testo("DRIVE_INDIRIZZO", "").rstrip("/"), "drive_chiave": _testo("DRIVE_CHIAVE", ""),
+             "drive_utente": _testo("DRIVE_UTENTE", "").lower()}
+    if not drive["drive_chiave"]:
+        return {}
+    if not all(drive.values()) or not re.fullmatch(r"https?://[^/?#@\s]+", drive["drive_indirizzo"]):
+        raise ErroreConfigurazione("Con DRIVE_CHIAVE servono anche DRIVE_INDIRIZZO (https://…) e DRIVE_UTENTE.")
+    return drive
 
 
 def carica() -> Config:
@@ -114,4 +128,5 @@ def carica() -> Config:
         ip_da_cloudflare=_booleano("IP_DA_CLOUDFLARE", True),
         giorni_invito=_intero("INVITO_GIORNI", 7, minimo=1),
         accessi_chiusi=_ore("ACCESSI_CHIUSI"),
+        **_drive(),
     )

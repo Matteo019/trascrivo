@@ -78,7 +78,7 @@ function riga(t) {
   const titolo = el("a", { class: "titolo", href: `#testo=${t.id}`, "data-azione": "apri" }, ...evidenzia(nome));
   const dettagli = el("p", { class: "dettagli" }, progetto && el("b", {}, progetto), progetto && PUNTO, data(t.creato_il),
     el("span", { class: "solo-stretto" }, PUNTO, durata.join("\u00a0"), PUNTO, parole(t.parole), PUNTO, peso(t.dimensione)), PUNTO,
-    rimasti ? el("span", { class: rimasti.giorni <= 1 ? "urgente" : null, title: `Scade ${giorno(t.testo_scade_il)}` }, rimasti.testo) : "conservato");
+    t.sul_drive ? `sul Drive${PUNTO}` : null, rimasti ? el("span", { class: rimasti.giorni <= 1 ? "urgente" : null, title: `Scade ${giorno(t.testo_scade_il)}` }, rimasti.testo) : "conservato");
   return el("li", { class: `${colore(t.progetto_id)}${freschi.has(t.id) ? " fresco" : ""}` }, el("div", { class: "testo-riga" },
     el("label", { class: "scelta" }, el("input", { type: "checkbox", "aria-label": `Scegli «${nome}»`, "data-azione": "scegli" })),
     el("div", { class: "corpo" }, titolo, dettagli,
@@ -238,7 +238,7 @@ function sposta(lista) {
 export async function elimina(lista) {
   const uno = lista.length === 1;
   if (!await chiedi(uno ? `Eliminare «${titoloDi(lista[0])}»?` : `Eliminare ${testiInTutto(lista.length)}?`,
-    `${uno ? "Il testo si cancella" : "I testi si cancellano"} dal server. Hai ${RIPENSAMENTO / 1000} secondi per ripensarci, poi non si recupera più niente.`, "Elimina")) return false;
+    `${uno ? "Il testo si cancella" : "I testi si cancellano"} dal server. Hai ${RIPENSAMENTO / 1000} secondi per ripensarci, poi non si recupera più niente.${sessione.io.drive ? " Le copie sul Drive restano lì." : ""}`, "Elimina")) return false;
   svuotaCestino();
   cestino = { ids: lista.map((t) => t.id), timer: setTimeout(svuotaCestino, RIPENSAMENTO) };
   disegna();

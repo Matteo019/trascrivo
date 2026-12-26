@@ -15,7 +15,7 @@ from uuid import UUID
 import psycopg
 from psycopg_pool import ConnectionPool
 
-from . import audio, avvisi, pipeline, repo
+from . import audio, avvisi, drive, pipeline, repo
 from .config import Config
 from .db import CANALE_CODA
 
@@ -40,6 +40,7 @@ def elimina_audio(cfg: Config, job_id):
 
 
 PULIZIA_OGNI_S = 3600
+DRIVE_RIPROVA_S = 60       # il drive non risponde: intanto le trascrizioni vanno avanti
 ORFANI_DOPO_S = 3600       # un file senza job attivo più vecchio di così è un avanzo (upload interrotto, crash)
 
 
@@ -50,6 +51,7 @@ class Worker:
         self._converti, self._leggi = converti, leggi
         self.fermati = threading.Event()
         self._ultima_pulizia = 0.0
+        self._drive_da = 0.0
 
     def avvio(self):
         self.cfg.crea_cartelle()
@@ -116,6 +118,14 @@ class Worker:
             avvisi.manda(self.pool, jid)
         return True
 
+    def copia_sul_drive(self) -> bool:
+        if time.monotonic() < self._drive_da:
+            return False
+        esito = drive.aggiorna(self.pool, self.cfg)
+        if esito is False:
+            self._drive_da = time.monotonic() + DRIVE_RIPROVA_S
+        return bool(esito)
+
     def ciclo(self):
         """Esegue job finché ce ne sono, poi aspetta una notifica (o 5 s, per sicurezza)."""
         self.avvio()
@@ -124,7 +134,8 @@ class Worker:
             while not self.fermati.is_set():
                 if time.monotonic() - self._ultima_pulizia >= PULIZIA_OGNI_S:
                     self.pulisci()
-                if self.esegui_uno():
+                copiato = self.copia_sul_drive()
+                if self.esegui_uno() or copiato:
                     continue
                 for _ in ascolto.notifies(timeout=5, stop_after=1):
                     pass

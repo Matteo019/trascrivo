@@ -3,6 +3,7 @@ Comandi:
   python -m trascrivo web            API e pagine (uvicorn, porta 8000)
   python -m trascrivo worker         coda delle trascrizioni (un job alla volta)
   python -m trascrivo migra          applica le migrazioni del database
+  python -m trascrivo prova-drive    controlla la chiave del drive e dice il nome della libreria
   python -m trascrivo crea-admin EMAIL   crea un amministratore (la password si chiede a terminale)
 """
 
@@ -25,7 +26,7 @@ def _log():
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) < 2 or argv[1] not in ("web", "worker", "migra", "crea-admin"):
+    if len(argv) < 2 or argv[1] not in ("web", "worker", "migra", "prova-drive", "crea-admin"):
         print(__doc__)
         return 2
     _log()
@@ -34,8 +35,16 @@ def main(argv: list[str]) -> int:
     except config.ErroreConfigurazione as exc:
         print(f"Configurazione non valida: {exc}", file=sys.stderr)
         return 1
-    db.migra(cfg.database_url)
     comando = argv[1]
+    if comando == "prova-drive":
+        from . import drive
+        try:
+            print(drive.libreria(cfg))
+        except (drive.ErroreDrive, OSError, ValueError, KeyError) as exc:
+            print(f"Il drive non accetta la chiave: {exc}", file=sys.stderr)
+            return 1
+        return 0
+    db.migra(cfg.database_url)
     if comando == "migra":
         return 0
 

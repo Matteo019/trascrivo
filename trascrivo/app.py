@@ -218,6 +218,7 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
         return {"email": utente["email"], "nome": utente["nome"], "ruolo": utente["ruolo"],
                 "csrf": utente["csrf"], "limiti": limiti(utente), "lingue": LINGUE,
                 "lingua_predefinita": cfg.lingua, "conservazione_giorni": cfg.giorni_conservazione,
+                "drive": bool(cfg.drive_chiave) and utente["email"] == cfg.drive_utente,
                 "chiave_avvisi": avvisi.chiave_pubblica(pool)}
 
     # --- avvisi a fine lavoro ------------------------------------------------

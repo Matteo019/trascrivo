@@ -125,6 +125,9 @@ che userà davvero il worker aggiungi `--secondi 600`: è la durata di un blocco
 - **Avvisi**: se li attivi dal menu arriva una notifica a fine lavoro, anche con la pagina chiusa. Passa dal
   servizio di notifiche del browser (Google, Mozilla, Apple o Microsoft) come segnale vuoto: niente titoli né
   testi. Uscendo dall'account si spegne. Sul telefono la pagina si può installare come un'app.
+- **Copia sul drive** (facoltativa, `DRIVE_*`): i testi finiti di un solo utente si copiano in una libreria Seafile,
+  come `.txt` nella cartella del progetto, e si aggiornano quando si correggono o cambiano titolo. Le copie restano
+  anche quando il testo scade o viene eliminato da qui.
 - **Schermate**: ogni sezione sta intera nello schermo; elenchi e testi si sfogliano a pagine con i tasti, o con
   le frecce della tastiera.
 - **Admin** (sezione *Admin*): per ogni utente vede file, ore di audio, spazio e ultimo uso; crea link di invito

@@ -78,6 +78,7 @@ per account e trascrizioni; legittimo interesse alla sicurezza (art. 6.1.f) per 
   ultimo uso) e lo stato dei job (data, durata, esito), ma il
   servizio **non gli mostra titoli, testi e progetti** degli altri utenti. Ha accesso tecnico al server e
   quindi, in linea di principio, ai dati memorizzati. [Descrivere le misure organizzative adottate.]
+- [Se attiva, la copia sul drive riguarda solo l'account del titolare, su un server del titolare.]
 - Nessun altro destinatario. I dati non vengono venduti né ceduti.
 
 ## 7. Dove sono i dati
