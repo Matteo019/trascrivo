@@ -1,11 +1,10 @@
 // Lettura di un testo: tempi nel margine, ricerca, copia, correzione, progetto, scadenza.
-// Il testo si sfoglia a pagine, due affiancate sugli schermi larghi. Mentre il worker lavora si allunga da solo.
+// Il testo scorre; la chat e la correzione sono schermate a parte. Mentre il worker lavora si allunga da solo.
 
 import { $, api, attivo, chiedi, data, el, giorniRimasti, giorno, icona, messaggio, minuti, orario, parole, percento, semplice, sessione } from "./comune.js";
 import { riempi } from "./progetti.js";
 import { annulla } from "./coda.js";
 import { creaOnde } from "./onde.js";
-import { creaBarra } from "./pagine.js";
 import { apriChat, chatAperta, chiudiChat } from "./chat.js";
 import { inNodi } from "./markdown.js";
 import { aggiornaRaccolta, conserva, elimina, mettiIn } from "./raccolta.js";
@@ -23,7 +22,14 @@ let apertura = 0, timer = 0;
 // --- apertura ------------------------------------------------------------------------------
 
 // `cercate`: parole da ritrovare evidenziate, se si arriva da una ricerca nella raccolta
-export async function apriLettura(id, cercate = "", cosa = "testo") {
+// `cosa`: testo, riassunto o claude (la chat). Con il testo già aperto si cambia solo schermata
+export async function apriLettura(id, cercate = "", cosa = "") {
+  if (job?.id === id && !attivo(job) && !correggendo) {
+    if (cosa !== "claude") lasciaChat();
+    if (cosa === "claude" && conRiassunto()) apriClaude();
+    else if (cosa === "riassunto" && conRiassunto()) await guarda(cosa);
+    return;
+  }
   chiudiLettura();
   const questa = apertura;
   $("nota-testo").textContent = "Carico il testo…";
@@ -39,6 +45,7 @@ export async function apriLettura(id, cercate = "", cosa = "testo") {
   job = metadati;
   prendi(contenuto);
   scriviTestata();
+  if (cosa === "claude" && conRiassunto()) { apriClaude(); return; }
   if (cosa === "riassunto" && conRiassunto()) { await guarda(cosa); return; }
   scriviTesto();
   if (cercate) { $("trova").value = cercate; cercaNelTesto(); }
@@ -61,27 +68,36 @@ async function guarda(cosa) {
     if (questa !== apertura || correggendo) return;
     if (!riassunto.testo && IN_ARRIVO.includes(riassunto.stato)) timer = setTimeout(() => { if (vede === "riassunto") guarda(cosa); }, 5000);
   }
-  if (vede !== cosa) pagina = 0;
+  if (vede !== cosa) $("pagina").scrollTop = 0;
   vede = cosa;
   scriviTestata();
   scriviTesto();
   cercaNelTesto();
 }
-for (const b of $("vede").children) b.addEventListener("click", () => {
-  if (chatAperta() && !$("pagina").offsetParent) chiudiChat();        // sul telefono la chat copre il testo
-  guarda(b.dataset.vede);
+for (const b of $("vede").children) b.addEventListener("click", () => guarda(b.dataset.vede));
+
+// La chat ha un indirizzo suo: il tasto indietro del telefono riporta al testo
+let daQui = false;
+$("claude").addEventListener("click", () => { daQui = true; location.hash = `#testo=${job.id}&vista=claude`; });
+$("chiudi-chat").addEventListener("click", () => {
+  if (daQui) history.back();
+  else location.replace(`#testo=${job.id}&vista=riassunto`);
 });
 
-$("claude").addEventListener("click", () => {
-  if (chatAperta()) chiudiChat();
-  else {
-    // quando Claude riscrive il riassunto lo si vede subito
-    apriChat(job.id, () => { guarda("riassunto"); aggiornaRaccolta(); });
-    if (vede !== "riassunto") guarda("riassunto");
-  }
-  scriviTestata();
-});
-$("chiudi-chat").addEventListener("click", () => { chiudiChat(); scriviTestata(); $("claude").focus({ preventScroll: true }); });
+function apriClaude() {
+  if (chatAperta()) return;
+  $("vista-lettura").classList.add("in-chat");
+  // quando Claude riscrive il riassunto, tornando al testo si vede quello nuovo
+  apriChat(job.id, () => { guarda("riassunto"); aggiornaRaccolta(); });
+  guarda("riassunto");
+}
+
+function lasciaChat() {
+  daQui = false;
+  if (!chatAperta()) return;
+  chiudiChat();
+  $("vista-lettura").classList.remove("in-chat");
+}
 
 function prendi(contenuto) {
   righe = contenuto.righe ?? [];
@@ -96,14 +112,12 @@ export function chiudiLettura() {
   correggendo = false;
   vede = "testo";
   riassunto = null;
-  chiudiChat();
+  lasciaChat();
   for (const n of ["titolo", "dettagli", "nota-testo"]) $(n).textContent = "";
   $("testo").replaceChildren();
   $("custodia").close();
-  pagina = 0;
-  sfoglia();
-  $("trova").value = "";
-  cercaNelTesto();
+  $("pagina").scrollTop = 0;
+  chiudiRicerca();
   scriviTestata();
 }
 
@@ -114,11 +128,12 @@ function scriviTestata() {
   $("azioni-lettura").hidden = !fatto || correggendo;
   $("azioni-correzione").hidden = !correggendo;
   $("azioni-diretta").hidden = !inCorso;
-  $("form-trova").hidden = job === null || correggendo;
-  $("vede").hidden = !conRiassunto() || correggendo;
+  $("vista-lettura").querySelector(".lettura-testa").hidden = correggendo;
+  $("testa-correzione").hidden = !correggendo;
+  $("form-trova").hidden = $("apri-trova").hidden = job === null;
+  $("vede").hidden = !conRiassunto();
   for (const b of $("vede").children) b.setAttribute("aria-pressed", String(b.dataset.vede === vede));
   $("claude").hidden = !conRiassunto();
-  $("claude").setAttribute("aria-pressed", String(chatAperta()));
   $("correggi").hidden = vede === "riassunto";
   $("copia").hidden = $("scarica").hidden = vede === "riassunto" && !riassunto?.testo;
   $("indietro").href = inCorso ? "#corso" : "#raccolta";
@@ -156,54 +171,35 @@ function scriviTesto() {
   $("testo").classList.toggle("riassunto", vede === "riassunto");
   $("testo").replaceChildren(...(vede === "riassunto" ? inNodi(riassunto.testo) : []));
   if (vede === "testo") aggiungiRighe(0);
-  sfoglia();
 }
 
-// --- pagine -------------------------------------------------------------------------------------
+// --- punto di lettura ---------------------------------------------------------------------------
 
-// Il testo è impaginato in colonne alte quanto lo schermo, una dopo l'altra verso destra: cambiare pagina è spostarle
-let pagina = 0;
-const barra = creaBarra((passo) => vaiA(pagina + passo));
-document.querySelector(".barra-lettura").prepend(barra.nodo);
+// `cosa`: un elemento o un intervallo di testo. Quanto sta sotto il bordo alto dello spazio che scorre
+const sotto = (cosa) => (cosa.getClientRects()[0]?.top ?? 0) - $("pagina").getBoundingClientRect().top;
+const primaVisibile = () => [...$("testo").querySelectorAll("[data-riga]")].find((c) => sotto(c) >= 0) ?? null;
 
-const passo = () => $("testo").clientWidth + (parseFloat(getComputedStyle($("testo")).columnGap) || 0);
-const quante = () => Math.max(1, Math.ceil(($("testo").scrollWidth + passo() - $("testo").clientWidth) / passo() - 0.02));
-
-// `cosa`: un elemento o un intervallo di testo
-function paginaDi(cosa) {
-  const r = cosa.getClientRects()[0];
-  return r ? Math.max(0, Math.floor((r.left - $("testo").getBoundingClientRect().left + 2) / passo())) : 0;
+function porta(cosa) {
+  const dove = sotto(cosa), alto = $("pagina").clientHeight;
+  if (dove < 10 || dove > alto - 60) $("pagina").scrollTop += dove - alto / 4;
 }
-
-function vaiA(n) {
-  const totale = quante();
-  pagina = Math.max(0, Math.min(n, totale - 1));
-  $("testo").style.translate = `${-pagina * passo()}px 0`;
-  barra.segna(pagina, totale);
-}
-
-function sfoglia() { if ($("testo").offsetParent) vaiA(pagina); }
 
 // cambia lo spazio (telefono girato, tastiera aperta): si resta sulla riga in alto, o su quella che si corregge
-let larga = 0, alta = 0;
+let larga = 0, alta = 0, inAlto = null, segnala = 0;
+$("pagina").addEventListener("scroll", () => {
+  clearTimeout(segnala);
+  segnala = setTimeout(() => { inAlto = $("pagina").scrollTop > 0 ? primaVisibile() : null; }, 150);
+});
 new ResizeObserver(() => {
   const scritta = $("testo").contains(document.activeElement) ? document.activeElement : null;
   const { clientWidth: l, clientHeight: a } = $("pagina");
   if (l === larga && a === alta) return;
-  const prima = scritta ?? inAlto;
+  const girato = l !== larga;
   [larga, alta] = [l, a];
-  if (l && a) vaiA(prima?.isConnected ? paginaDi(prima) : pagina);
+  if (!l || !a) return;
+  if (scritta) porta(scritta);
+  else if (girato && inAlto?.isConnected) $("pagina").scrollTop += sotto(inAlto);
 }).observe($("pagina"));
-let inAlto = null;             // la prima riga della pagina, segnata ogni volta che si gira
-new MutationObserver(() => {
-  inAlto = pagina ? [...$("testo").querySelectorAll("[data-riga]")].find((c) => paginaDi(c) >= pagina) ?? $("testo").lastElementChild : null;
-}).observe($("testo"), { attributes: true, attributeFilter: ["style"] });
-
-$("testo").addEventListener("focusin", (e) => vaiA(paginaDi(e.target)));
-$("testo").addEventListener("input", () => {
-  const dove = getSelection().rangeCount && getSelection().getRangeAt(0);
-  vaiA(dove && dove.getClientRects().length ? paginaDi(dove) : pagina);
-});
 
 // un paragrafo ha l'ora nel margine e una <span> per segmento: i tempi restano agganciati anche dentro la frase
 function aggiungiRighe(da) {
@@ -239,15 +235,14 @@ async function segui() {
   if (meta && !attivo(meta) && meta.stato !== "completato") { apriLettura(job.id, $("trova").value); return; }      // errore, annullata, sparita
   const alLavoro = meta && attivo(meta) && attivo(nuovo);
   if (alLavoro) {
-    const inFondo = pagina >= quante() - 1;
+    const p = $("pagina"), inFondo = p.scrollTop + p.clientHeight >= p.scrollHeight - 60;
     const prima = righe.length;
     job = meta;
     righe.push(...nuovo.righe);
     if (nuovo.righe.length) aggiungiRighe(prima);
     scriviTestata();
-    sfoglia();
     if ($("trova").value) cercaNelTesto();
-    else if (inFondo && prima) vaiA(quante() - 1);
+    else if (inFondo && prima) p.scrollTop = p.scrollHeight;
   }
   timer = setTimeout(segui, meta && !alLavoro ? 300 : 3000);       // finito proprio tra una richiesta e l'altra: si richiede subito
 }
@@ -287,7 +282,7 @@ function cercaNelTesto() {
       intervalli.push(r);
     }
   }
-  attuale = intervalli.findIndex((r) => paginaDi(r) >= pagina);
+  attuale = intervalli.findIndex((r) => sotto(r) >= 0);
   if (attuale < 0) attuale = intervalli.length - 1;
   mostraTrovato(cercate.length > 1);
 }
@@ -301,7 +296,7 @@ function mostraTrovato(cercando) {
   $("trovati").textContent = !cercando ? "" : intervalli.length ? `${attuale + 1} di ${intervalli.length}${intervalli.length < MASSIMI ? "" : "+"}` : "niente";
   $("trova-prima").hidden = $("trova-dopo").hidden = intervalli.length < 2;
   if (attuale < 0) return;
-  vaiA(paginaDi(intervalli[attuale]));
+  porta(intervalli[attuale]);
 }
 
 function vaiAlTrovato(passo) {
@@ -309,6 +304,15 @@ function vaiAlTrovato(passo) {
   attuale = (attuale + passo + intervalli.length) % intervalli.length;
   mostraTrovato(true);
 }
+
+// sul telefono la ricerca prende il posto della testata; sugli schermi larghi c'è sempre
+function chiudiRicerca() {
+  $("vista-lettura").classList.remove("in-ricerca");
+  $("trova").value = "";
+  cercaNelTesto();
+}
+$("apri-trova").addEventListener("click", () => { $("vista-lettura").classList.add("in-ricerca"); $("trova").focus(); });
+$("chiudi-trova").addEventListener("click", chiudiRicerca);
 
 $("trova").addEventListener("input", cercaNelTesto);
 $("form-trova").addEventListener("submit", (ev) => { ev.preventDefault(); vaiAlTrovato(1); });
@@ -329,15 +333,15 @@ export function correzioniAperte() {
   return corretto().righe.some((t, i) => t !== righe[i].testo);
 }
 
-// riscrive il testo senza perdere il punto: si resta alla prima riga della pagina
+// riscrive il testo senza perdere il punto: la prima riga che si vede resta dov'era
 function rifai(cambia) {
-  const visibile = [...$("testo").querySelectorAll("[data-riga]")].find((c) => paginaDi(c) >= pagina);
-  const riga = visibile?.dataset.riga;
+  const visibile = primaVisibile(), riga = visibile?.dataset.riga, dove = visibile ? sotto(visibile) : 0, inizio = $("pagina").scrollTop === 0;
   cambia();
   scriviTestata();
   scriviTesto();
   const dopo = $("testo").querySelector(`[data-riga="${riga}"]`);
-  if (dopo && pagina) vaiA(paginaDi(dopo));
+  if (inizio) $("pagina").scrollTop = 0;
+  else if (dopo) $("pagina").scrollTop += sotto(dopo) - dove;
   return dopo;
 }
 
@@ -347,7 +351,7 @@ function modo(correzione) {
   else $("correggi").focus({ preventScroll: true });
 }
 
-$("correggi").addEventListener("click", () => { $("trova").value = ""; cercaNelTesto(); modo(true); });
+$("correggi").addEventListener("click", () => { chiudiRicerca(); modo(true); });
 
 $("annulla-correzione").addEventListener("click", async () => {
   if (!correzioniAperte() || await chiedi("Lasciare le correzioni?", "Il testo torna com'era prima.", "Lasciale")) modo(false);
@@ -368,7 +372,9 @@ $("testo").addEventListener("keydown", (e) => {
   if (!correggendo) return;
   if (e.key === "Enter") {      // una riga per segmento: Invio passa alla prossima
     e.preventDefault();
-    e.target.closest("p").nextElementSibling?.lastElementChild.focus({ preventScroll: true });
+    const prossima = e.target.closest("p").nextElementSibling?.lastElementChild;
+    prossima?.focus({ preventScroll: true });
+    if (prossima) porta(prossima);
   } else if (e.key === "s" && (e.ctrlKey || e.metaKey)) {
     e.preventDefault();
     salva();

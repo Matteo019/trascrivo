@@ -235,26 +235,27 @@
       <output id="trovati" for="trova"></output>
       <button type="button" id="trova-prima" aria-label="Risultato precedente"><svg class="icona" aria-hidden="true"><use href="#i-su"/></svg></button>
       <button type="button" id="trova-dopo" aria-label="Risultato successivo"><svg class="icona" aria-hidden="true"><use href="#i-giu"/></svg></button>
+      <button type="button" id="chiudi-trova" aria-label="Chiudi la ricerca"><svg class="icona" aria-hidden="true"><use href="#i-chiudi"/></svg></button>
     </form>
+    <button type="button" id="apri-trova" class="tondo" aria-label="Cerca nel testo" title="Cerca nel testo"><svg class="icona" aria-hidden="true"><use href="#i-cerca"/></svg></button>
   </header>
-  <div class="tavolo">
+  <h2 id="testa-correzione" hidden>Correggi il testo</h2>
   <article class="foglio">
     <div id="onde-lettura" class="onde" aria-hidden="true" hidden></div>
     <p id="nota-testo" role="status"></p>
-    <div id="pagina"><div id="testo"></div></div>
+    <div id="pagina" tabindex="0" role="region" aria-label="Testo"><div id="testo"></div></div>
   </article>
   <aside id="chat" class="chat" aria-label="Chat con Claude Code" hidden>
-    <header><h2>Claude Code</h2><button type="button" id="chiudi-chat" class="tondo" aria-label="Chiudi la chat" title="Chiudi la chat"><svg class="icona" aria-hidden="true"><use href="#i-chiudi"/></svg></button></header>
-    <div class="chat-foglio"><div id="chat-testi" aria-live="polite"></div></div>
+    <header><button type="button" id="chiudi-chat" class="tondo" aria-label="Torna al testo" title="Torna al testo"><svg class="icona" aria-hidden="true"><use href="#i-indietro"/></svg></button><h2>Claude Code</h2></header>
+    <div class="chat-foglio" tabindex="0" role="region" aria-label="Messaggi"><div id="chat-testi" aria-live="polite"></div></div>
     <form id="form-chat">
       <textarea id="chat-scrivi" rows="2" maxlength="4000" aria-label="Scrivi a Claude" placeholder="Rispondi, o chiedi una modifica" enterkeyhint="send"></textarea>
       <button type="submit" id="chat-manda" class="tondo" aria-label="Manda" title="Manda"><svg class="icona" aria-hidden="true"><use href="#i-manda"/></svg></button>
     </form>
   </aside>
-  </div>
   <footer class="barra-lettura">
     <div class="azioni" id="azioni-lettura">
-      <button type="button" id="claude" class="bottone" aria-pressed="false" hidden><svg class="icona" aria-hidden="true"><use href="#i-chat"/></svg>Claude Code</button>
+      <button type="button" id="claude" class="bottone" hidden><svg class="icona" aria-hidden="true"><use href="#i-chat"/></svg>Claude Code</button>
       <button type="button" id="copia" class="bottone"><svg class="icona" aria-hidden="true"><use href="#i-copia"/></svg>Copia</button>
       <button type="button" id="correggi" class="bottone"><svg class="icona" aria-hidden="true"><use href="#i-matita"/></svg>Correggi</button>
       <button type="button" id="scarica" class="bottone primario"><svg class="icona" aria-hidden="true"><use href="#i-scarica"/></svg>Scarica</button>

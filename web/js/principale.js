@@ -67,7 +67,7 @@ async function vai() {
   const parti = new URLSearchParams(percorso.slice(1)), testo = parti.get("testo");
   if (testo) {
     mostra("vista-lettura");
-    apriLettura(testo, cercate(testo), parti.get("vista") ?? "testo");
+    apriLettura(testo, cercate(testo), parti.get("vista") ?? "");
     return;
   }
   let nuova = PERCORSI[percorso] ?? "vista-registra";

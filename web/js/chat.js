@@ -1,32 +1,21 @@
 // La chat con Claude accanto al testo: lui fa le domande su quello che non ha capito, e con le risposte sistema il
-// riassunto. Come il resto si sfoglia a pagine; la pagina giusta si apre da sola.
+// riassunto. È una schermata sua: finché è aperta il testo e i suoi tasti non si vedono.
 
 import { $, api, el, messaggio } from "./comune.js";
 import { inNodi } from "./markdown.js";
-import { creaBarra } from "./pagine.js";
 
 let id = null;                 // il testo di cui si parla; null = chat chiusa
 let ultima = null;             // l'ultima risposta del server
-let timer = 0, pagina = 0;
+let timer = 0;
 let cambiato = () => {};       // il riassunto è stato riscritto
 
-const barra = creaBarra((passo) => vaiA(pagina + passo), "della-chat");
-$("chat-testi").parentElement.after(barra.nodo);
+const foglio = $("chat-testi").parentElement;
+new ResizeObserver(() => { if (id) inFondo(); }).observe(foglio);
 
-const passo = () => $("chat-testi").clientWidth + (parseFloat(getComputedStyle($("chat-testi")).columnGap) || 0);
-function vaiA(n) {
-  const foglio = $("chat-testi"), quante = Math.max(1, Math.ceil((foglio.scrollWidth + passo() - foglio.clientWidth) / passo() - 0.02));
-  pagina = Math.max(0, Math.min(n, quante - 1));
-  foglio.style.translate = `${-pagina * passo()}px 0`;
-  barra.segna(pagina, quante);
-}
-const paginaDi = (nodo) => Math.round((nodo.getClientRects()[0].left - $("chat-testi").getBoundingClientRect().left) / passo());
-new ResizeObserver(() => { if (id) inFondo(); }).observe($("chat-testi").parentElement);
-
-// all'inizio dell'ultimo messaggio: se è lungo si legge da capo
+// in fondo, ma se l'ultimo messaggio è più lungo dello schermo si parte dal suo inizio
 function inFondo() {
   const ultimo = $("chat-testi").lastElementChild;
-  if (ultimo?.getClientRects().length) vaiA(paginaDi(ultimo));
+  if (ultimo) foglio.scrollTop += ultimo.getBoundingClientRect().top - foglio.getBoundingClientRect().top;
 }
 
 export const chatAperta = () => id !== null;

@@ -1,6 +1,7 @@
 /* La grafica del programma per PC: bianco e menta, verde, titoli grandi in Outfit, tasti a pillola, superfici di
    vetro su macchie di colore morbide. Il tema lo sceglie js/tema.js.
-   Ogni sezione sta intera nello schermo: niente scorrimento, il resto si raggiunge con i tasti (js/pagine.js). */
+   Ogni sezione sta intera nello schermo e gli elenchi si girano con i tasti (js/pagine.js). Scorrono solo i testi e
+   la chat. */
 
 @font-face { font-family: "Outfit"; src: url(font/outfit.woff2) format("woff2"); font-weight: 600 800; font-display: swap; }
 @font-face { font-family: "Open Sans"; src: url(font/open-sans.woff2) format("woff2"); font-weight: 400 700; font-display: swap; }
@@ -362,18 +363,18 @@ form.in-riga label { flex: 1; margin-top: 0; }
 .foglio .onde { flex: none; width: min(100%, 420px); height: 36px; }
 #nota-testo { flex: none; font-weight: 600; }
 #nota-testo:empty { display: none; }
-#pagina { flex: 1; min-height: 0; overflow: clip; }
-#testo { height: 100%; columns: 2; column-gap: 64px; column-fill: auto; font-size: 18px; line-height: 1.7; transition: translate .22s ease-out; }
-#testo p { position: relative; margin-bottom: 1.1em; padding-left: var(--margine); orphans: 2; widows: 2; }
+#pagina, .chat-foglio { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--linea-forte) transparent; }
+:is(#pagina, .chat-foglio):focus-visible { outline: 2px solid var(--verde); outline-offset: 4px; border-radius: 4px; }
+#testo { max-width: 800px; margin-inline: auto; padding-right: 14px; font-size: 16px; line-height: 1.65; overflow-wrap: anywhere; }
+#testo p { position: relative; margin-bottom: 1.1em; padding-left: var(--margine); }
 #testo time { position: absolute; left: 0; padding-top: .28em; font-size: 14px; line-height: 1.6; font-variant-numeric: tabular-nums; color: var(--verde-scritto); }
-#testo.correzione p { margin-bottom: 4px; break-inside: avoid; }
+#testo.correzione p { margin-bottom: 4px; }
 #testo [contenteditable] { display: block; padding: 6px 12px 8px; margin-left: -12px; border-bottom: 1px solid var(--linea); }
 #testo.correzione time { padding-top: .6em; }
 #testo [contenteditable]:hover { background: var(--superficie-2); }
 #testo [contenteditable]:focus { border-radius: 8px; background: var(--verde-tenue); border-bottom-color: var(--verde); outline: 0; }
 
 .barra-lettura { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
-.barra-lettura .pagine { padding: 0; }
 .barra-lettura .azioni { display: flex; gap: 8px; margin-left: auto; }
 .in-colonna { display: grid; gap: 10px; margin-top: 18px; }
 ::highlight(trovati) { background: var(--evidenza); }
@@ -384,9 +385,9 @@ form.in-riga label { flex: 1; margin-top: 0; }
 /* il riassunto: titoli, elenchi e tabelle al posto dei tempi */
 .riassunto { --margine: 0px; }
 #testo.riassunto > * { margin-bottom: .8em; }
-#testo.riassunto :is(h2, h3, h4) { break-after: avoid; margin-top: 1.1em; font-size: 20px; }
-#testo.riassunto h2 { margin-top: 0; font-size: 27px; }
-#testo.riassunto h3 { font-size: 23px; color: var(--verde-scritto); }
+#testo.riassunto :is(h2, h3, h4) { margin-top: 1.1em; font-size: 17px; }
+#testo.riassunto h2 { margin-top: 0; font-size: 23px; }
+#testo.riassunto h3 { font-size: 19px; color: var(--verde-scritto); }
 :is(.riassunto, .fumetto) :is(ul, ol) { padding-left: 1.3em; }
 :is(.riassunto, .fumetto) ul { list-style: disc; }
 :is(.riassunto, .fumetto) li { margin-bottom: .35em; }
@@ -394,36 +395,33 @@ form.in-riga label { flex: 1; margin-top: 0; }
 :is(.riassunto, .fumetto) ::marker { color: var(--verde-scritto); }
 :is(.riassunto, .fumetto) hr { border: 0; border-top: 1px solid var(--linea); }
 :is(.riassunto, .fumetto) :is(code, pre) { padding: 1px 5px; border-radius: 6px; background: var(--superficie-2); font-size: .9em; white-space: pre-wrap; overflow-wrap: anywhere; }
-.riassunto table { width: 100%; border-collapse: collapse; font-size: 16px; }
+.riassunto table { width: 100%; border-collapse: collapse; font-size: 15px; }
 .riassunto :is(td, th) { padding: 6px 8px; border-bottom: 1px solid var(--linea); text-align: left; }
 
-/* la chat con Claude, accanto al foglio */
-.tavolo { flex: 1; min-height: 0; display: flex; gap: 14px; }
-.tavolo .foglio { flex: 1; min-width: 0; }
-.tavolo:has(.chat:not([hidden])) #testo { columns: 1; }
-.chat { flex: 0 0 380px; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 12px 16px 16px; border: 1px solid var(--vetro-bordo); border-radius: 16px; background: var(--superficie); box-shadow: var(--ombra); animation: compare .2s ease-out; }
-.chat header { flex: none; display: flex; align-items: center; justify-content: space-between; }
+/* la chat e la correzione: schermate a parte, senza la testata e i tasti del testo */
+.in-chat > :not(.chat) { display: none; }
+.lettura > h2 { flex: none; font-size: 22px; }
+#apri-trova, #chiudi-trova { display: none; }
+.chat { flex: 1; align-self: center; width: min(100%, 800px); min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 12px 20px 18px; border: 1px solid var(--vetro-bordo); border-radius: 16px; background: var(--superficie); box-shadow: var(--ombra); animation: compare .2s ease-out; }
+.chat header { flex: none; display: flex; align-items: center; gap: 4px; }
 .chat h2 { font-size: 19px; }
-.chat header .tondo { margin-right: -10px; }
-.chat-foglio { flex: 1; min-height: 0; overflow: clip; }
-#chat-testi { height: 100%; columns: 1; column-gap: 24px; column-fill: auto; font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; transition: translate .22s ease-out; }
+.chat header .tondo { margin-left: -10px; color: var(--verde-scritto); }
+#chat-testi { padding-right: 10px; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
 #chat-testi > * { margin-bottom: 10px; }
-.fumetto { padding: 10px 14px; border-radius: 14px; background: var(--superficie-2); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.fumetto { padding: 10px 14px; border-radius: 14px; background: var(--superficie-2); }
 .fumetto > * + * { margin-top: .6em; }
 .fumetto.di-utente { margin-left: 36px; background: var(--verde-tenue); white-space: pre-wrap; }
-.chat-attesa { color: var(--scritta-2); break-inside: avoid; }
+.chat-attesa { color: var(--scritta-2); }
 .chat-attesa i { display: inline-block; width: 5px; height: 5px; margin-left: 4px; border-radius: 50%; background: var(--verde); animation: attende 1s ease-in-out infinite alternate; }
 .chat-attesa i:nth-child(2) { animation-delay: .2s; }
 .chat-attesa i:nth-child(3) { animation-delay: .4s; }
 @keyframes attende { from { opacity: .2; } }
-.chat-errore { font-weight: 600; color: var(--errore); break-inside: avoid; }
+.chat-errore { font-weight: 600; color: var(--errore); }
 .chat-errore .bottone { margin-top: 10px; }
-.chat .pagine { padding: 0; }
 #form-chat { flex: none; display: flex; align-items: end; gap: 8px; }
 #form-chat textarea { flex: 1; min-width: 0; resize: none; }
 #form-chat .tondo { background: var(--verde); color: var(--su-verde); }
 #form-chat .tondo[disabled] { opacity: .5; cursor: default; }
-#claude[aria-pressed="true"] { border-color: var(--verde); background: var(--verde-tenue); color: var(--verde-scritto); }
 
 /* --- amministrazione ---------------------------------------------------------------------------------- */
 
@@ -467,10 +465,6 @@ form.in-riga label { flex: 1; margin-top: 0; }
   .schede { justify-self: start; margin-left: 78px; gap: 0; }
   .schede a { padding: 0 11px; font-size: 14px; }
   .utente { max-width: 150px; }
-  #testo { columns: 1; }
-  /* non c'è posto per tutti e due: la chat prende quello del foglio */
-  .chat { flex: 1; }
-  .tavolo:has(.chat:not([hidden])) .foglio, .tavolo:has(.chat:not([hidden])) ~ .barra-lettura { display: none; }
 }
 @media (max-width: 699px) {
   :root { --bordo: 16px; }
@@ -482,9 +476,14 @@ form.in-riga label { flex: 1; margin-top: 0; }
   .schede .icona { width: 22px; height: 22px; }
   .cursore { border-radius: 14px; background: var(--verde-tenue); box-shadow: none; }
   .schede b { position: absolute; top: 3px; left: calc(50% + 8px); min-width: 18px; padding: 0 5px; line-height: 18px; font-size: 12px; }
-  [data-vista="vista-lettura"] .schede { display: none; }      /* si legge a tutto schermo: indietro è in alto */
+  [data-vista="vista-lettura"] :is(.testata, .schede) { display: none; }      /* si legge a tutto schermo: indietro è in alto */
   .vista { padding-block: 14px; }
-  .elenco h1 { font-size: 26px; }
+  body { font-size: 15px; }
+  .saluto { font-size: 32px; }
+  .elenco h1 { font-size: 22px; }
+  .titolo { font-size: 15px; }
+  .bacheca h2 button { font-size: 18px; }
+  .due-parti :is(a, p) { font-size: 14px; }
   .comandi > label, .interruttore:not(.tasti) { flex: 1 0 100%; }
   .interruttore label, .tasti button { flex: 1; }
   .tasti { flex: 1 0 100%; }
@@ -504,15 +503,30 @@ form.in-riga label { flex: 1; margin-top: 0; }
   .barra-scelta .bottone, .barra-lettura .azioni .bottone { flex-direction: column; gap: 2px; min-height: 54px; padding: 0 2px; border-radius: 14px; font-size: 13px; line-height: 1.2; white-space: normal; }
   .lettura { gap: 10px; padding-block: 8px 10px; }
   .lettura-testa { flex-wrap: wrap; gap: 6px; }
-  .nome-testo h1 { font-size: 21px; }
+  .nome-testo h1 { font-size: 17px; }
+  #dettagli { font-size: 12px; }
+  .lettura > h2 { font-size: 18px; }
+  /* la ricerca si apre dalla lente e prende il posto della testata */
+  .lettura:not(.in-ricerca) .cerca, .in-ricerca :is(.lettura-testa > :not(.cerca), .barra-lettura) { display: none; }
   .lettura .cerca { flex: 1 0 100%; }
-  .foglio { --margine: 0px; padding: 18px; }
+  .lettura:not(.in-ricerca) #apri-trova:not([hidden]), #chiudi-trova { display: grid; }
+  .lettura-testa #apri-trova { margin: 0 -8px 0 0; }
+  .lettura-testa .tasti { order: 1; }
+  .lettura .tasti button { min-height: 36px; font-size: 14px; }
+  .foglio { --margine: 0px; padding: 14px 6px 14px 16px; }
   .bacheca { padding: 4px 16px 12px; }
   .due-parti { gap: 14px; }
-  #testo { font-size: 17px; line-height: 1.65; column-gap: 40px; }
-  #testo time { position: static; display: block; padding: 0; break-after: avoid; }
+  #testo { padding-right: 10px; font-size: 14px; line-height: 1.6; }
+  #testo.riassunto h2 { font-size: 18px; }
+  #testo.riassunto h3 { font-size: 16px; }
+  #testo.riassunto h4 { font-size: 14.5px; }
+  .riassunto table { font-size: 13px; }
+  #testo time { position: static; display: block; padding: 0; font-size: 12px; }
+  .chat { padding: 4px 6px 10px 14px; }
+  .chat h2 { font-size: 17px; }
+  #chat-testi { font-size: 14px; }
+  #form-chat { padding-right: 8px; }
   #testo [contenteditable] { margin-inline: -8px; padding-inline: 8px; }
-  .barra-lettura .pagine { flex: 1 0 100%; }
   .barra-lettura .azioni { flex: 1; gap: 6px; }
   .barra-lettura .azioni .bottone { flex: 1; }
   .messaggio { bottom: calc(76px + env(safe-area-inset-bottom)); width: calc(100vw - 32px); }
@@ -520,6 +534,8 @@ form.in-riga label { flex: 1; margin-top: 0; }
   .soglia { padding: 24px 20px; }
   .insegna-ingresso { margin-bottom: 18px; }
   .dialogo { padding: 22px 18px; }
+  /* anche i tasti che aprono una finestra: una schermata alla volta. Solo le domande sì o no restano sopra */
+  .dialogo:not(#dialogo-domanda) { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border: 0; border-radius: 0; }
   .numeri { grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
   .solo-largo { display: none; }
   .numeri p { padding: 6px 12px; line-height: 1.35; }

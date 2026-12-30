@@ -139,7 +139,7 @@ che userà davvero il worker aggiungi `--secondi 300`: è la durata di un blocco
   raccolta le *Bacheche* mostrano trascrizioni e riassunti divisi per argomento. Il testo va ad Anthropic. Gli altri
   utenti non hanno né il tasto né i riassunti. L'accesso (`claude setup-token`) sta in un file suo, `CLAUDE_ENV_FILE`:
   web e worker non lo leggono.
-- **Schermate**: ogni sezione sta intera nello schermo; elenchi e testi si sfogliano a pagine con i tasti, o con
+- **Schermate**: ogni sezione sta intera nello schermo; gli elenchi si sfogliano a pagine con i tasti, o con
   le frecce della tastiera.
 - **Admin** (sezione *Admin*): per ogni utente vede file, ore di audio, spazio e ultimo uso; crea link di invito
   monouso (da mandare alla persona: il servizio non invia email), disattiva utenti, imposta limiti, vede la coda
