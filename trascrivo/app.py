@@ -18,7 +18,7 @@ from psycopg.errors import UniqueViolation
 from psycopg_pool import ConnectionPool
 from starlette.requests import ClientDisconnect
 
-from . import audio, avvisi, drive, formati, orari, pdf, pipeline, repo, sicurezza
+from . import audio, avvisi, drive, formati, lavoro, orari, pdf, pipeline, repo, sicurezza
 from .config import LINGUE, Config
 from .worker import elimina_audio, file_job
 
@@ -87,6 +87,7 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
     app = FastAPI(title="trascrivo", docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(LimiteCorpo)
     nome_cookie = "__Host-sessione" if cfg.cookie_sicuro else "sessione"
+    archivio = lavoro.Archivio(pool)
     disco = drive.Drive(pool, cfg)         # i testi di un utente solo: gli altri li hanno nel database
 
     # --- autenticazione -----------------------------------------------------
@@ -110,7 +111,8 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
     def limiti(utente: dict) -> dict:
         return {"max_mb": utente["max_mb"] or cfg.max_mb,
                 "max_minuti": utente["max_minuti"] or cfg.max_minuti,
-                "max_job_giorno": utente["max_job_giorno"] or cfg.max_job_giorno}
+                "max_job_giorno": utente["max_job_giorno"] or (
+                    min(lavoro.JOB_GIORNO, cfg.max_job_giorno) if utente["lavoro"] else cfg.max_job_giorno)}
 
     def ip_cliente(request: Request) -> str:
         """Dietro il tunnel l'IP vero è in CF-Connecting-IP; lo si accetta solo se arriva da una rete privata
@@ -222,7 +224,9 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
         repo.segna_uso(pool, utente["id"])
         return {"email": utente["email"], "nome": utente["nome"], "ruolo": utente["ruolo"],
                 "csrf": utente["csrf"], "limiti": limiti(utente), "lingue": LINGUE,
-                "lingua_predefinita": cfg.lingua, "conservazione_giorni": cfg.giorni_conservazione,
+                "lingua_predefinita": cfg.lingua,
+                "conservazione_giorni": lavoro.GIORNI if utente["lavoro"] else cfg.giorni_conservazione,
+                "lavoro": utente["lavoro"],
                 "drive": disco.di(utente), "agente": con_agente(utente),
                 "chiave_avvisi": avvisi.chiave_pubblica(pool)}
 
@@ -324,6 +328,7 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
             raise HTTPException(400, "Lingua non valida.")
         if await run_in_threadpool(repo.job_creati_oggi, pool, utente) >= lim["max_job_giorno"]:
             raise HTTPException(429, f"Hai raggiunto il limite di {lim['max_job_giorno']} trascrizioni al giorno.")
+        await run_in_threadpool(repo.controlla_libero, pool, utente)
         massimo = lim["max_mb"] * 2**20
         if max(int(request.headers.get("content-length") or 0), totale) > massimo:
             raise HTTPException(413, f"Il file supera {lim['max_mb']} MB.")
@@ -361,8 +366,12 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
             if durata > lim["max_minuti"] * 60 + TOLLERANZA_S:
                 raise HTTPException(413, f"L'audio supera {lim['max_minuti']} minuti.")
             temporaneo.replace(destinazione)
-            job = await run_in_threadpool(repo.crea_job, pool, utente, job_id, progetto, lingua, cfg.modello, durata,
-                                          titolo)
+            try:
+                job = await run_in_threadpool(repo.crea_job, pool, utente, job_id, progetto, lingua, cfg.modello,
+                                              durata, titolo)
+            except repo.Limite:
+                destinazione.unlink(missing_ok=True)
+                raise
             if job is None:
                 destinazione.unlink(missing_ok=True)
                 raise HTTPException(404, SENZA_PROGETTO)
@@ -502,10 +511,10 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
         return Response(file, media_type=formati.TIPI[formato],
                         headers={"Content-Disposition": formati.allegato(job["titolo"], formato, riserva)})
 
-    # --- riassunti e chat con Claude: solo per l'utente del drive -----------------
+    # --- riassunti e chat con Claude: per l'utente del drive e gli account «lavoro» ---
 
     def con_agente(utente: dict) -> bool:
-        return cfg.agente and disco.di(utente)
+        return cfg.agente and (disco.di(utente) or utente["lavoro"])
 
     def utente_con_agente(utente: dict = Depends(utente_corrente)) -> dict:
         if not con_agente(utente):
@@ -514,7 +523,7 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
 
     @app.get("/api/job/{job_id}/riassunto")
     def riassunto(job_id: str, scarica: str = "", utente: dict = Depends(utente_con_agente)):
-        r = disco.con_riassunto(utente, job_id)
+        r = (disco if disco.di(utente) else archivio).con_riassunto(utente, job_id)
         if r is None or (scarica and not r["riassunto"]):
             raise HTTPException(404, NON_TROVATO)
         if not scarica:
@@ -587,6 +596,8 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
     @app.post("/api/testi/conserva")
     def conserva(dati: dict = Body(...), utente: dict = Depends(utente_corrente)):
         """Senza scadenza oppure, con «sempre» falso, per altri giorni contati da adesso."""
+        if utente["lavoro"]:
+            raise HTTPException(403, "Con questo account i testi si cancellano dopo un giorno: scaricali.")
         giorni = None if dati.get("sempre", True) else cfg.giorni_conservazione
         righe = almeno_uno(repo.conserva_testi(pool, utente, scelti(dati), giorni))
         log.info("testi %s: %s", "conservati" if giorni is None else "con una nuova scadenza", len(righe))
@@ -651,6 +662,20 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
         log.info("utente %s aggiornato dall'admin", utente_id)
         return {"ok": True}
 
+    @app.delete("/api/admin/utenti/{utente_id}")
+    def admin_elimina_utente(utente_id: int, admin: dict = Depends(admin_corrente)):
+        """Per sempre, con tutto quello che ha. Se sta trascrivendo il worker si ferma da solo."""
+        job = repo.elimina_utente(pool, admin, utente_id)
+        if job is None:
+            raise HTTPException(400 if utente_id == admin["id"] else 404,
+                                "Non puoi eliminare il tuo account." if utente_id == admin["id"] else NON_TROVATO)
+        for j in job:
+            elimina_audio(cfg, j)
+        for avanzo in cfg.cartella_audio.glob(f"u{utente_id}-*"):
+            avanzo.unlink(missing_ok=True)
+        log.info("utente %s eliminato dall'admin", utente_id)
+        return {"ok": True}
+
     @app.get("/api/admin/inviti")
     def admin_inviti(_admin: dict = Depends(admin_corrente)):
         return repo.inviti_in_attesa(pool)
@@ -663,7 +688,8 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
         if repo.utente_per_email(pool, email):
             raise HTTPException(409, "Esiste già un utente con questa email.")
         token = sicurezza.nuovo_token()
-        invito = repo.crea_invito(pool, admin, sicurezza.impronta(token), email, "user", cfg.giorni_invito)
+        invito = repo.crea_invito(pool, admin, sicurezza.impronta(token), email, "user", cfg.giorni_invito,
+                                  dati.get("lavoro") is True)
         # gli inviti creano solo utenti normali: un altro amministratore si fa dal server (crea-admin).
         # il link lo compone la pagina (dopo il #, così il token non finisce nei log del server)
         return {**invito, "token": token}
@@ -726,6 +752,10 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
     @app.exception_handler(HTTPException)
     async def errore_http(_request: Request, exc: HTTPException):
         return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
+
+    @app.exception_handler(repo.Limite)
+    async def oltre_il_limite(_request: Request, exc: repo.Limite):
+        return JSONResponse({"detail": str(exc)}, status_code=429)
 
     @app.exception_handler(drive.ErroreDrive)
     async def drive_assente(_request: Request, exc: drive.ErroreDrive):

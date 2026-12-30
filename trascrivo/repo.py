@@ -17,6 +17,10 @@ STATI_ATTIVI = ("in_coda", "in_elaborazione")
 PRIORITA_ADMIN = 10
 PRIORITA_UTENTE = 0
 
+
+class Limite(Exception):
+    """Un account «lavoro» ha già usato quello che può: il messaggio lo legge la persona."""
+
 # metadati di un job, visibili anche all'admin: mai il testo (colonne testo e segmenti), il titolo, che spesso
 # è il nome del file, o il nome del progetto: dicono già di cosa si parla. Quelli li legge solo il proprietario.
 _CAMPI_JOB = ("j.id, j.proprietario_id, j.progetto_id, j.stato, j.priorita, j.lingua, j.modello, j.durata_s, "
@@ -65,7 +69,7 @@ def utente_da_sessione(pool: ConnectionPool, id_hash: str) -> dict | None:
     """Utente attivo della sessione non scaduta, con il token CSRF della sessione."""
     with pool.connection() as c:
         return c.execute("SELECT u.id, u.email, u.nome, u.ruolo, u.max_mb, u.max_minuti, u.max_job_giorno, "
-                         "s.csrf FROM sessioni s JOIN utenti u ON u.id = s.utente_id "
+                         "u.lavoro, s.csrf FROM sessioni s JOIN utenti u ON u.id = s.utente_id "
                          "WHERE s.id = %s AND s.scade_il > now() AND u.attivo", (id_hash,)).fetchone()
 
 
@@ -186,10 +190,24 @@ def _progetto_suo(c, utente: dict, progetto_id: int | None) -> bool:
 # --- job: lato utente -------------------------------------------------------
 
 def job_creati_oggi(pool: ConnectionPool, utente: dict) -> int:
-    """Trascrizioni nelle ultime 24 ore."""
+    """Trascrizioni nelle ultime 24 ore. Per gli account «lavoro» quelle di oggi, anche se già cancellate."""
     with pool.connection() as c:
+        if utente["lavoro"]:
+            return c.execute("SELECT coalesce(sum(file), 0)::int AS n FROM consumi WHERE utente_id = %s "
+                             "AND giorno = current_date", (utente["id"],)).fetchone()["n"]
         return c.execute("SELECT count(*) AS n FROM job WHERE proprietario_id = %s "
                          "AND modello <> '' AND creato_il > now() - interval '1 day'", (utente["id"],)).fetchone()["n"]
+
+
+def una_alla_volta(c, utente: dict):
+    if utente["lavoro"] and c.execute("SELECT 1 FROM job WHERE proprietario_id = %s AND stato = ANY(%s) LIMIT 1",
+                                      (utente["id"], list(STATI_ATTIVI))).fetchone():
+        raise Limite("Una trascrizione alla volta: aspetta che finisca quella in corso.")
+
+
+def controlla_libero(pool: ConnectionPool, utente: dict):
+    with pool.connection() as c:
+        una_alla_volta(c, utente)
 
 
 def crea_job(pool: ConnectionPool, utente: dict, job_id: UUID, progetto_id: int | None, lingua: str, modello: str,
@@ -202,6 +220,9 @@ def crea_job(pool: ConnectionPool, utente: dict, job_id: UUID, progetto_id: int 
     with pool.connection() as c, c.transaction():
         if not _progetto_suo(c, utente, progetto_id):
             return None
+        # due file mandati insieme: il secondo aspetta qui e poi trova il primo
+        c.execute("SELECT 1 FROM utenti WHERE id = %s FOR UPDATE", (utente["id"],))
+        una_alla_volta(c, utente)
         riga = c.execute("INSERT INTO job (id, proprietario_id, progetto_id, priorita, lingua, modello, durata_s, "
                          "titolo) VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
                          (job_id, utente["id"], progetto_id, priorita, lingua, modello, durata_s, titolo)).fetchone()
@@ -319,7 +340,10 @@ def _uuid_validi(valori: list) -> list[UUID]:
 
 def testi_di(pool: ConnectionPool, utente: dict) -> list[dict]:
     with pool.connection() as c:
-        return c.execute(f"SELECT {_CAMPI_TESTO} FROM job j WHERE j.proprietario_id = %s AND j.stato = 'completato' "
+        return c.execute(f"SELECT {_CAMPI_TESTO}, l.riassunto IS NOT NULL AS ha_riassunto, "
+                         "CASE WHEN l.chat <> 'ferma' THEN l.stato END AS lavorazione "
+                         "FROM job j LEFT JOIN lavorazioni l ON l.job_id = j.id "
+                         "WHERE j.proprietario_id = %s AND j.stato = 'completato' "
                          "AND j.testo IS NOT NULL ORDER BY j.creato_il DESC", (utente["id"],)).fetchall()
 
 
@@ -503,7 +527,35 @@ def riprendi_lavorazioni(pool: ConnectionPool):
 
 
 _SUE = ("SELECT l.job_id FROM lavorazioni l JOIN job j ON j.id = l.job_id JOIN utenti u ON u.id = j.proprietario_id "
-        "WHERE u.email = %s AND u.attivo ")
+        "WHERE (u.email = %s OR u.lavoro) AND u.attivo ")
+
+
+def proprietario(pool: ConnectionPool, job_id: UUID) -> dict | None:
+    with pool.connection() as c:
+        return c.execute("SELECT u.* FROM utenti u JOIN job j ON j.proprietario_id = u.id WHERE j.id = %s",
+                         (job_id,)).fetchone()
+
+
+def riassunto_qui(pool: ConnectionPool, utente: dict, job_id) -> dict | None:
+    """Un testo che sta nel database con il suo riassunto, «» se non c'è."""
+    uid = _uuid(job_id)
+    if uid is None:
+        return None
+    with pool.connection() as c:
+        return c.execute("SELECT j.id, j.titolo, l.riassunto, l.riassunto_id, coalesce(l.testo_riassunto, '') AS "
+                         "testo_riassunto, CASE WHEN l.stato = 'da_fare' AND l.chat = 'ferma' THEN 'errore' "
+                         "ELSE l.stato END AS lavorazione FROM job j LEFT JOIN lavorazioni l ON l.job_id = j.id "
+                         "WHERE j.id = %s AND j.proprietario_id = %s AND j.testo IS NOT NULL",
+                         (uid, utente["id"])).fetchone()
+
+
+def scrivi_riassunto_qui(pool: ConnectionPool, utente: dict, job_id, testo: str, nuovo_id: str,
+                         da_id: str | None) -> bool:
+    with pool.connection() as c:
+        return c.execute("UPDATE lavorazioni l SET riassunto = 'database', riassunto_id = %s, testo_riassunto = %s "
+                         "FROM job j WHERE j.id = l.job_id AND l.job_id = %s AND j.proprietario_id = %s "
+                         "AND l.riassunto_id IS NOT DISTINCT FROM %s",
+                         (nuovo_id, testo, job_id, utente["id"], da_id)).rowcount == 1
 
 
 def prendi_riassunto(pool: ConnectionPool, email: str, al_giorno: int) -> dict | None:
@@ -511,8 +563,10 @@ def prendi_riassunto(pool: ConnectionPool, email: str, al_giorno: int) -> dict |
     with pool.connection() as c:
         return c.execute(
             f"UPDATE lavorazioni SET stato = 'in_corso' WHERE job_id = ({_SUE} AND l.stato = 'da_fare' "
-            "AND j.drive_percorso IS NOT NULL AND (l.chat = 'attesa' OR l.riprova_dal <= now() "
-            "AND (SELECT count(*) FROM lavorazioni WHERE fatta_il > now() - interval '1 day') < %s) "
+            "AND (j.drive_percorso IS NOT NULL OR u.lavoro AND j.testo IS NOT NULL) "
+            "AND (l.chat = 'attesa' OR NOT u.lavoro AND l.riprova_dal <= now() "
+            "AND (SELECT count(*) FROM lavorazioni f JOIN job k ON k.id = f.job_id WHERE k.proprietario_id = u.id "
+            "     AND f.fatta_il > now() - interval '1 day') < %s) "
             "ORDER BY (l.chat = 'attesa') DESC, j.creato_il LIMIT 1 FOR UPDATE OF l SKIP LOCKED) "
             "RETURNING job_id, tentativi, chat = 'attesa' AS chiesto", (email, al_giorno)).fetchone()
 
@@ -566,8 +620,23 @@ def chat_di(pool: ConnectionPool, utente: dict, job_id) -> dict | None:
     with pool.connection() as c:
         r = c.execute("SELECT coalesce(l.stato, 'da_fare') AS stato, coalesce(l.chat, 'ferma') AS chat, l.chat_errore "
                       "AS errore, l.riassunto_id FROM job j LEFT JOIN lavorazioni l ON l.job_id = j.id WHERE j.id = %s "
-                      "AND j.proprietario_id = %s AND j.drive_percorso IS NOT NULL", (uid, utente["id"])).fetchone()
-    return r and {**r, "messaggi": messaggi(pool, uid)}
+                      "AND j.proprietario_id = %s AND (j.drive_percorso IS NOT NULL OR %s AND j.testo IS NOT NULL)",
+                      (uid, utente["id"], utente["lavoro"])).fetchone()
+    if r is None:
+        return None
+    detti = messaggi(pool, uid)
+    return {**r, "messaggi": detti, "finita": utente["lavoro"] and _giro_fatto(detti)}
+
+
+def _giro_fatto(detti: list[dict]) -> bool:
+    """Claude ha chiesto, la persona ha risposto e lui ha corretto."""
+    return bool(detti) and detti[-1]["chi"] == "claude" and any(m["chi"] == "utente" for m in detti)
+
+
+def _un_giro_solo(detti: list[dict], testo: str):
+    """Account «lavoro»: ogni testo si perfeziona una volta. Senza testo si può solo cominciare o riprovare."""
+    if any(m["chi"] == "utente" for m in detti) if testo else bool(detti) and detti[-1]["chi"] == "claude":
+        raise Limite("Questo testo è già stato perfezionato: con questo account si può fare una volta sola.")
 
 
 def chat_scrivi(pool: ConnectionPool, utente: dict, job_id, testo: str) -> bool | None:
@@ -579,9 +648,13 @@ def chat_scrivi(pool: ConnectionPool, utente: dict, job_id, testo: str) -> bool 
     if uid is None:
         return None
     with pool.connection() as c, c.transaction():
-        if not c.execute("SELECT 1 FROM job WHERE id = %s AND proprietario_id = %s AND drive_percorso IS NOT NULL "
-                         "FOR UPDATE", (uid, utente["id"])).fetchone():
+        if not c.execute("SELECT 1 FROM job WHERE id = %s AND proprietario_id = %s "
+                         "AND (drive_percorso IS NOT NULL OR %s AND testo IS NOT NULL) FOR UPDATE",
+                         (uid, utente["id"], utente["lavoro"])).fetchone():
             return None
+        if utente["lavoro"]:
+            _un_giro_solo(c.execute("SELECT chi FROM chat_testi WHERE job_id = %s ORDER BY id", (uid,)).fetchall(),
+                          testo)
         c.execute("INSERT INTO lavorazioni (job_id) VALUES (%s) ON CONFLICT DO NOTHING", (uid,))
         if not c.execute("UPDATE lavorazioni SET chat = 'attesa', chat_errore = NULL, stato = CASE "
                          "WHEN riassunto IS NULL AND stato <> 'in_corso' THEN 'da_fare' ELSE stato END "
@@ -646,14 +719,18 @@ def imposta_durata(pool: ConnectionPool, job_id: UUID, durata_s: float):
 
 
 def completa(pool: ConnectionPool, job_id: UUID, testo: str, segmenti: list, giorni_conservazione: int) -> bool:
-    """Salva il testo finale e toglie i segmenti di lavoro. False se il job è stato annullato nel frattempo."""
-    scade = dt.datetime.now(dt.UTC) + dt.timedelta(days=giorni_conservazione)
+    """
+    Salva il testo finale e toglie i segmenti di lavoro. False se il job è stato annullato nel frattempo.
+    Negli account «lavoro» scade dopo un giorno, qualunque sia la conservazione degli altri.
+    """
     with pool.connection() as c, c.transaction():
         c.execute("DELETE FROM job_segmenti WHERE job_id = %s", (job_id,))
         return c.execute("UPDATE job SET stato = 'completato', finito_il = now(), testo = %s, segmenti = %s, "
-                         "avanzamento_s = coalesce(durata_s, avanzamento_s), testo_scade_il = %s "
+                         "avanzamento_s = coalesce(durata_s, avanzamento_s), "
+                         "testo_scade_il = now() + make_interval(days => CASE WHEN "
+                         "(SELECT lavoro FROM utenti WHERE id = proprietario_id) THEN 1 ELSE %s END) "
                          "WHERE id = %s AND stato = 'in_elaborazione'",
-                         (testo, Jsonb(segmenti), scade, job_id)).rowcount == 1
+                         (testo, Jsonb(segmenti), giorni_conservazione, job_id)).rowcount == 1
 
 
 def scarta_segmenti(pool: ConnectionPool, job_id: UUID):
@@ -696,11 +773,13 @@ def azzera_tentativi(pool: ConnectionPool, chiave: str):
 
 # --- inviti -----------------------------------------------------------------
 
-def crea_invito(pool: ConnectionPool, admin: dict, id_hash: str, email: str, ruolo: str, giorni: int) -> dict:
+def crea_invito(pool: ConnectionPool, admin: dict, id_hash: str, email: str, ruolo: str, giorni: int,
+                lavoro: bool = False) -> dict:
     with pool.connection() as c:
-        return c.execute("INSERT INTO inviti (id, email, ruolo, creato_da, scade_il) "
-                         "VALUES (%s, lower(%s), %s, %s, now() + make_interval(days => %s)) "
-                         "RETURNING email, ruolo, scade_il", (id_hash, email.strip(), ruolo, admin["id"], giorni)
+        return c.execute("INSERT INTO inviti (id, email, ruolo, creato_da, scade_il, lavoro) "
+                         "VALUES (%s, lower(%s), %s, %s, now() + make_interval(days => %s), %s) "
+                         "RETURNING email, ruolo, scade_il, lavoro",
+                         (id_hash, email.strip(), ruolo, admin["id"], giorni, lavoro)
                          ).fetchone()
 
 
@@ -713,18 +792,19 @@ def invito_valido(pool: ConnectionPool, id_hash: str) -> dict | None:
 def usa_invito(pool: ConnectionPool, id_hash: str, nome: str, hash_password: str) -> dict | None:
     """Crea l'utente e consuma l'invito, tutto o niente. None se l'invito non vale o l'email esiste già."""
     with pool.connection() as c, c.transaction():
-        invito = c.execute("SELECT email, ruolo FROM inviti WHERE id = %s AND usato_il IS NULL "
+        invito = c.execute("SELECT email, ruolo, lavoro FROM inviti WHERE id = %s AND usato_il IS NULL "
                            "AND scade_il > now() FOR UPDATE", (id_hash,)).fetchone()
         if invito is None or c.execute("SELECT 1 FROM utenti WHERE email = %s", (invito["email"],)).fetchone():
             return None
         c.execute("UPDATE inviti SET usato_il = now() WHERE id = %s", (id_hash,))
-        return c.execute("INSERT INTO utenti (email, nome, hash_password, ruolo) VALUES (%s, %s, %s, %s) "
-                         "RETURNING id, email", (invito["email"], nome, hash_password, invito["ruolo"])).fetchone()
+        return c.execute("INSERT INTO utenti (email, nome, hash_password, ruolo, lavoro) VALUES (%s, %s, %s, %s, %s) "
+                         "RETURNING id, email",
+                         (invito["email"], nome, hash_password, invito["ruolo"], invito["lavoro"])).fetchone()
 
 
 def inviti_in_attesa(pool: ConnectionPool) -> list[dict]:
     with pool.connection() as c:
-        return c.execute("SELECT left(id, 12) AS id, email, ruolo, creato_il, scade_il FROM inviti "
+        return c.execute("SELECT left(id, 12) AS id, email, ruolo, lavoro, creato_il, scade_il FROM inviti "
                          "WHERE usato_il IS NULL AND scade_il > now() ORDER BY creato_il DESC").fetchall()
 
 
@@ -740,8 +820,8 @@ def elenco_utenti(pool: ConnectionPool) -> list[dict]:
     """Gli utenti e quanto usano il servizio: solo conti, mai titoli o testi."""
     with pool.connection() as c:
         return c.execute(
-            "SELECT u.id, u.email, u.nome, u.ruolo, u.attivo, u.max_mb, u.max_minuti, u.max_job_giorno, u.creato_il, "
-            "u.ultimo_uso, k.*, j.* FROM utenti u "
+            "SELECT u.id, u.email, u.nome, u.ruolo, u.lavoro, u.attivo, u.max_mb, u.max_minuti, u.max_job_giorno, "
+            "u.creato_il, u.ultimo_uso, k.*, j.* FROM utenti u "
             "CROSS JOIN LATERAL (SELECT coalesce(sum(file), 0)::int AS file_totali, "
             "  coalesce(sum(secondi), 0) AS secondi_totali, "
             "  coalesce(sum(file) FILTER (WHERE giorno > current_date - 30), 0)::int AS file_mese, "
@@ -766,6 +846,23 @@ def aggiorna_utente(pool: ConnectionPool, admin: dict, utente_id: int, attivo: b
         if riga and not attivo:      # disattivato: fuori subito da tutte le sessioni
             c.execute("DELETE FROM sessioni WHERE utente_id = %s", (utente_id,))
         return riga
+
+
+def elimina_utente(pool: ConnectionPool, admin: dict, utente_id: int) -> list[UUID] | None:
+    """
+    L'account e tutto quello che ha nel database: testi, riassunti, chat, progetti, conti, sessioni, inviti. Restituisce
+    gli ID dei job, per togliere gli audio rimasti. None se non c'è, o se è chi lo chiede.
+    """
+    with pool.connection() as c, c.transaction():
+        utente = c.execute("SELECT email FROM utenti WHERE id = %s AND id <> %s FOR UPDATE",
+                           (utente_id, admin["id"])).fetchone()
+        if utente is None:
+            return None
+        ids = [r["id"] for r in c.execute("DELETE FROM job WHERE proprietario_id = %s RETURNING id",
+                                          (utente_id,)).fetchall()]
+        c.execute("DELETE FROM inviti WHERE email = %s", (utente["email"],))
+        c.execute("DELETE FROM utenti WHERE id = %s", (utente_id,))
+        return ids
 
 
 def coda_admin(pool: ConnectionPool) -> list[dict]:
@@ -801,7 +898,8 @@ def pulizia(pool: ConnectionPool, giorni_conservazione: int) -> dict:
             "job_scaduti": c.execute("DELETE FROM job WHERE stato = 'completato' AND testo_scade_il < now()"
                                      ).rowcount,
             "job_chiusi": c.execute("DELETE FROM job WHERE stato IN ('errore', 'annullato') "
-                                    "AND finito_il < now() - make_interval(days => %s)",
+                                    "AND finito_il < now() - make_interval(days => CASE WHEN (SELECT lavoro "
+                                    "FROM utenti WHERE id = proprietario_id) THEN 1 ELSE %s END)",
                                     (giorni_conservazione,)).rowcount,
             "sessioni": c.execute("DELETE FROM sessioni WHERE scade_il < now()").rowcount,
             "inviti": c.execute("DELETE FROM inviti WHERE scade_il < now() "

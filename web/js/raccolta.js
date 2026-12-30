@@ -32,7 +32,7 @@ export async function aggiornaRaccolta() {
   if (!sessione.io) return new Set();
   const arrivati = freschi = new Set(testi ? nuovi.map((t) => t.id).filter((id) => !testo(id)) : []);
   testi = nuovi;
-  mostrato ??= sessione.io.agente ? "bacheche" : "tutti";
+  mostrato ??= sessione.io.drive && sessione.io.agente ? "bacheche" : "tutti";
   clearTimeout(attesaRiassunti);
   if (sessione.io.agente && testi.some(inArrivo)) attesaRiassunti = setTimeout(() => { if (!document.hidden && sessione.io) aggiornaRaccolta(); }, 15000);
   if (trovati) await cerca();
@@ -94,7 +94,7 @@ function riga(t) {
     el("p", { class: "misura" }, parole(t.parole), el("br"), peso(t.dimensione)),
     el("p", { class: "durata" }, durata[0], durata[1] && el("small", {}, durata[1])),
     el("div", { class: "azioni" },
-      sessione.io.drive ? null : el("button", { class: `conserva${rimasti ? "" : " si"}`, type: "button", "data-azione": "conserva", title: rimasti ? "Non farlo scadere" : `Fai scadere tra ${sessione.io.conservazione_giorni} giorni`,
+      sessione.io.drive || sessione.io.lavoro ? null : el("button", { class: `conserva${rimasti ? "" : " si"}`, type: "button", "data-azione": "conserva", title: rimasti ? "Non farlo scadere" : `Fai scadere tra ${sessione.io.conservazione_giorni} giorni`,
         "aria-label": rimasti ? `Conserva «${nome}»` : `Conservato: fai scadere «${nome}»`, onclick: () => conserva([t], Boolean(rimasti)) },
       icona("chiuso"), el("span", {}, rimasti ? "Conserva" : "Conservato")),
       tondo("scarica", `Scarica «${nome}»`, "scarica", () => apriScarica(t)),
@@ -144,7 +144,7 @@ function evidenzia(t) {
 function disegnaPillole() {
   if (typeof mostrato === "number" && !nomeProgetto(mostrato)) mostrato = "tutti";
   const quanti = (c) => presenti().filter((t) => inProgetto(t, c)).length;
-  const voci = [...(sessione.io.agente ? [["bacheche", "Bacheche"]] : []), ["tutti", "Tutti"], ...progetti.map((c) => [c.id, c.nome])];
+  const voci = [...(sessione.io.drive && sessione.io.agente ? [["bacheche", "Bacheche"]] : []), ["tutti", "Tutti"], ...progetti.map((c) => [c.id, c.nome])];
   if (progetti.length && (quanti("nessuno") || mostrato === "nessuno")) voci.push(["nessuno", "Senza progetto"]);
   const firma = JSON.stringify([voci.map((v) => [...v, quanti(v[0])]), mostrato]);
   if ($("filtro-progetti").firma === firma) return;
@@ -190,7 +190,7 @@ function disegnaScelta() {
   $("scelti").textContent = n === 1 ? "scelto" : "scelti";
   $("quanti-voce").textContent = n === 1 ? "1 testo scelto" : `${n} testi scelti`;
   $("barra-scelta").hidden = n === 0;
-  $("scelta-conserva").hidden = sessione.io.drive;
+  $("scelta-conserva").hidden = sessione.io.drive || sessione.io.lavoro;
   const conservati = n > 0 && sceltiOra().every((t) => !t.testo_scade_il);
   $("scelta-conserva").replaceChildren(icona(conservati ? "aperto" : "chiuso"), conservati ? "Fai scadere" : "Conserva");
 }

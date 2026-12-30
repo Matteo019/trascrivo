@@ -96,8 +96,9 @@ async function entra() {
   document.querySelector(`[name=lingua][value=${lingua_predefinita}]`).checked = true;
   for (const g of document.querySelectorAll(".giorni")) g.textContent = conservazione_giorni;
   if (sessione.io.drive) $("dove-resta").textContent = "Il testo è un file del tuo Drive e resta finché non lo elimini.";
+  if (sessione.io.lavoro) $("dove-resta").textContent = "Testo, riassunto e chat si cancellano da soli dopo 24 ore: scarica quello che ti serve.";
   $("limiti").textContent = (matchMedia("(pointer: fine)").matches ? "Puoi anche trascinarli qui. " : "") +
-    `File opus, ogg, mp3, wav, m4a e webm, fino a ${l.max_mb} MB e ${l.max_minuti} minuti l'uno, ${l.max_job_giorno} al giorno.`;
+    `File opus, ogg, mp3, wav, m4a e webm, fino a ${l.max_mb} MB e ${l.max_minuti} minuti l'uno, ${l.max_job_giorno} al giorno${sessione.io.lavoro ? ", uno alla volta" : ""}.`;
   await caricaProgetti();
   if (location.hash.startsWith("#invito=")) history.replaceState(null, "", "/");       // il token non resta nell'indirizzo
   await vai();

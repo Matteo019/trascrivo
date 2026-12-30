@@ -39,7 +39,7 @@ def elimina_audio(cfg: Config, job_id):
             pass
 
 
-PULIZIA_OGNI_S = 3600
+PULIZIA_OGNI_S = 600
 DRIVE_RIPROVA_S = 60       # il drive non risponde: intanto le trascrizioni vanno avanti
 RIPOSO_DOPO_S = 300        # senza lavoro da un po': il modello esce dalla memoria
 ORFANI_DOPO_S = 3600       # un file senza job attivo più vecchio di così è un avanzo (upload interrotto, crash)

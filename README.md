@@ -139,9 +139,13 @@ che userà davvero il worker aggiungi `--secondi 300`: è la durata di un blocco
   raccolta le *Bacheche* mostrano trascrizioni e riassunti divisi per argomento. Il testo va ad Anthropic. Gli altri
   utenti non hanno né il tasto né i riassunti. L'accesso (`claude setup-token`) sta in un file suo, `CLAUDE_ENV_FILE`:
   web e worker non lo leggono.
+- **Account lavoro** (una spunta nell'invito): per dati che non devono restare. Audio cancellato a fine trascrizione;
+  testo, riassunto e chat dopo 24 ore; niente drive né *Conserva*. Una trascrizione alla volta, 5 al giorno (si cambia
+  in *Limiti*). Con `AGENTE=1` Claude lavora solo quando si preme il tasto, con un solo giro di domande per testo, e
+  non usa né riempie i glossari dell'utente del drive. Il testo va ad Anthropic solo in quel caso.
 - **Schermate**: ogni sezione sta intera nello schermo; scorrono gli elenchi, i testi e la chat.
 - **Admin** (sezione *Admin*): per ogni utente vede file, ore di audio, spazio e ultimo uso; crea link di invito
-  monouso (da mandare alla persona: il servizio non invia email), disattiva utenti, imposta limiti, vede la coda
+  monouso (da mandare alla persona: il servizio non invia email), disattiva utenti o li elimina con tutti i loro dati, imposta limiti, vede la coda
   di tutti con i soli metadati, cambia le priorità, annulla i job. **Non vede titoli, testi e progetti** degli
   altri. Gli inviti creano solo utenti normali: un altro amministratore si fa dal server con `crea-admin`.
 

@@ -81,7 +81,7 @@ function rigaCoda(j) {
 
 function rigaInvito(i) {
   return el("li", {}, el("div", { class: "corpo" }, el("p", { class: "titolo" }, i.email),
-    el("p", { class: "dettagli" }, `in attesa, scade ${giorno(i.scade_il)}`)),
+    el("p", { class: "dettagli" }, `${i.lavoro ? "account lavoro, " : ""}in attesa, scade ${giorno(i.scade_il)}`)),
   el("div", { class: "azioni" }, bottone("Revoca", () => azione("DELETE", `/api/admin/inviti/${i.id}`, undefined,
     `Revocare l'invito per ${i.email}?`, "Il link smette subito di funzionare.", "Revoca"))));
 }
@@ -92,13 +92,15 @@ function rigaUtente(u) {
   const stesso = u.email === sessione.io.email;
   return el("li", { class: u.attivo ? "stato-in_elaborazione" : null },
     el("div", { class: "corpo" }, el("p", { class: "titolo" }, u.nome || u.email),
-      el("p", { class: "dettagli" }, el("b", {}, !u.attivo ? "disattivato" : u.ruolo === "admin" ? "amministratore" : "utente"), u.nome ? PUNTO : null, u.nome ? u.email : null, PUNTO,
+      el("p", { class: "dettagli" }, el("b", {}, !u.attivo ? "disattivato" : u.ruolo === "admin" ? "amministratore" : u.lavoro ? "lavoro" : "utente"), u.nome ? PUNTO : null, u.nome ? u.email : null, PUNTO,
         u.ultimo_uso ? `ultimo uso ${data(u.ultimo_uso)}` : "mai entrato"),
       el("p", { class: "dettagli" }, "30 giorni: ", el("b", {}, `${quanti(u.file_mese)}, ${durata(u.secondi_mese)}`), PUNTO, `in tutto: ${quanti(u.file_totali)}, ${durata(u.secondi_totali)}`,
         el("span", { class: "solo-largo" }, PUNTO, `oggi: ${u.job_oggi}`, PUNTO, `testi salvati: ${u.testi}, ${peso(u.spazio)}`))),
     el("div", { class: "azioni" }, bottone("Limiti", () => apriLimiti(u)),
       stesso ? null : u.attivo ? bottone("Disattiva", () => azione("PUT", `/api/admin/utenti/${u.id}`, { ...u, attivo: false }, `Disattivare ${u.email}?`, "Viene scollegato subito e non può più entrare.", "Disattiva"))
-        : bottone("Riattiva", () => azione("PUT", `/api/admin/utenti/${u.id}`, { ...u, attivo: true }, `Riattivare ${u.email}?`, "Potrà entrare di nuovo con la sua password.", "Riattiva"))));
+        : bottone("Riattiva", () => azione("PUT", `/api/admin/utenti/${u.id}`, { ...u, attivo: true }, `Riattivare ${u.email}?`, "Potrà entrare di nuovo con la sua password.", "Riattiva")),
+      stesso ? null : bottone("Elimina", () => azione("DELETE", `/api/admin/utenti/${u.id}`, undefined, `Eliminare ${u.email} per sempre?`,
+        "Spariscono l'account e tutto quello che c'è dentro: audio, testi, riassunti, chat e progetti. Non si può annullare.", "Elimina per sempre"))));
 }
 
 function apriLimiti(u) {
@@ -117,7 +119,7 @@ $("chiudi-limiti").addEventListener("click", () => $("dialogo-limiti").close());
 $("form-nuovo-invito").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   try {
-    const invito = await api("POST", "/api/admin/inviti", { email: new FormData(ev.target).get("email") });
+    const invito = await api("POST", "/api/admin/inviti", { email: ev.target.elements.email.value, lavoro: ev.target.elements.lavoro.checked });
     const link = `${location.origin}/#invito=${invito.token}`;
     $("link-invito").replaceChildren(
       el("p", {}, `Link per ${invito.email}: vale una volta sola e scade ${giorno(invito.scade_il)}. Mandalo tu, il servizio non invia email.`),

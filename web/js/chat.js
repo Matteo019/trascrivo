@@ -25,6 +25,7 @@ export async function apriChat(testo, quandoCambia) {
   cambiato = quandoCambia;
   ultima = null;
   $("chat").hidden = false;
+  $("form-chat").hidden = false;
   $("chat-testi").replaceChildren();
   $("chat-scrivi").value = "";
   attesa("Apro la chat…");
@@ -64,6 +65,7 @@ async function chiama(metodo, corpo) {
 function disegna(prima) {
   const lavora = ultima.chat !== "ferma";
   $("chat-manda").disabled = lavora;
+  $("form-chat").hidden = Boolean(ultima.finita);
   const firma = (r) => JSON.stringify([r?.messaggi.length, r?.chat === "ferma", r?.errore, r?.stato]);
   if (prima && firma(prima) === firma(ultima)) return;
   $("chat-testi").replaceChildren(...ultima.messaggi.map((m) => el("div", { class: `fumetto di-${m.chi}` },
@@ -73,6 +75,7 @@ function disegna(prima) {
     $("chat-testi").append(el("div", { class: "chat-errore" }, el("p", {}, ultima.errore),
       el("button", { class: "bottone", type: "button", onclick: () => chiama("POST", {}) }, "Riprova")));
   }
+  if (ultima.finita && !lavora) $("chat-testi").append(el("p", { class: "chat-attesa" }, "Il riassunto è corretto. Con questo account ogni testo si perfeziona una volta sola."));
   inFondo();
 }
 

@@ -54,7 +54,7 @@ export async function apriLettura(id, cercate = "", cosa = "") {
 
 // --- riassunto ------------------------------------------------------------------------------
 
-const conRiassunto = () => sessione.io?.agente && job?.stato === "completato" && job.sul_drive;
+const conRiassunto = () => sessione.io?.agente && job?.stato === "completato" && (job.sul_drive || sessione.io.lavoro);
 const IN_ARRIVO = ["da_fare", "in_corso"];
 const SENZA = { da_fare: "Il riassunto arriva da solo tra poco.", in_corso: "Claude sta scrivendo il riassunto…",
   saltato: "Testo troppo corto per il riassunto automatico. Se lo vuoi lo stesso, premi Claude Code.",
@@ -88,7 +88,15 @@ function apriClaude() {
   if (chatAperta()) return;
   $("vista-lettura").classList.add("in-chat");
   // quando Claude riscrive il riassunto, tornando al testo si vede quello nuovo
-  apriChat(job.id, () => { guarda("riassunto"); aggiornaRaccolta(); });
+  apriChat(job.id, async () => {
+    const id = job.id;
+    guarda("riassunto");
+    aggiornaRaccolta();
+    try {                                  // con il riassunto può cambiare anche il titolo
+      const nuovo = await api("GET", `/api/job/${id}`);
+      if (job?.id === id) { job.titolo = nuovo.titolo; scriviTestata(); }
+    } catch { /* resta quello di prima */ }
+  });
   guarda("riassunto");
 }
 
@@ -159,8 +167,8 @@ function scriviCustodia() {
   $("scadenza").textContent = job.sul_drive ? "È un file del tuo Drive: resta lì finché non lo elimini." : !rimasti ? "Conservato: resta finché non lo elimini tu."
     : `Si cancella da solo ${giorno(job.testo_scade_il)}, tra ${rimasti.giorni > 1 ? `${rimasti.giorni} giorni` : "meno di un giorno"}.`;
   $("conserva").replaceChildren(icona(rimasti ? "chiuso" : "aperto"), rimasti ? "Conserva" : `Fai scadere tra ${giorni} giorni`);
-  $("conserva").hidden = sessione.io.drive;
-  $("prolunga").hidden = sessione.io.drive || !rimasti || rimasti.giorni >= giorni;
+  $("conserva").hidden = sessione.io.drive || sessione.io.lavoro;
+  $("prolunga").hidden = sessione.io.drive || sessione.io.lavoro || !rimasti || rimasti.giorni >= giorni;
   $("prolunga").textContent = `Tieni altri ${giorni} giorni`;
 }
 

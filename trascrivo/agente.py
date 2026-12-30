@@ -1,7 +1,8 @@
 """
 L'agente: riassume da solo i testi che arrivano sul drive, li mette nella cartella della loro azienda o materia e
 risponde nella chat con cui si perfeziona il riassunto. Gira in un processo separato (`python -m trascrivo agente`),
-l'unico che ha l'accesso a Claude, e lavora solo per l'utente del drive: l'abbonamento è suo.
+l'unico che ha l'accesso a Claude. L'abbonamento è dell'utente del drive: lavora per lui e, solo quando lo si chiede,
+per gli account «lavoro» (lavoro.py), che non ricevono niente dei suoi glossari e non ne lasciano.
 Nei log solo ID e numeri: mai testi né titoli.
 """
 
@@ -18,6 +19,7 @@ from . import claude, formati, repo
 from .config import Config
 from .db import CANALE_AGENTE
 from .drive import Drive, ErroreDrive
+from .lavoro import Archivio
 from .pipeline import elenco_termini, termini_glossario
 
 log = logging.getLogger(__name__)
@@ -57,10 +59,14 @@ def _spiega(exc: Exception) -> str:
 class Agente:
     def __init__(self, pool: ConnectionPool, cfg: Config):
         self.pool, self.cfg, self.disco = pool, cfg, Drive(pool, cfg)
+        self.qui = Archivio(pool)
         self.fermati = threading.Event()
 
     def _utente(self) -> dict | None:
         return repo.utente_per_email(self.pool, self.cfg.drive_utente)
+
+    def _posto(self, utente: dict) -> Drive | Archivio:
+        return self.disco if self.disco.di(utente) else self.qui
 
     def riassumi_uno(self) -> bool:
         """Il prossimo testo da riassumere. True se ne ha preso uno."""
@@ -69,7 +75,7 @@ class Agente:
             return False
         jid = lavoro["job_id"]
         try:
-            stato, uso = self._riassumi(self._utente(), jid, lavoro["chiesto"])
+            stato, uso = self._riassumi(repo.proprietario(self.pool, jid), jid, lavoro["chiesto"])
             repo.riassunto_concluso(self.pool, jid, stato, NON_RIUSCITO if stato == "saltato" else "")
             log.info("testo %s: riassunto %s (%s)", jid, stato, uso)
         except (claude.NonOra, ErroreDrive) as exc:
@@ -86,8 +92,11 @@ class Agente:
         return True
 
     def _riassumi(self, utente: dict, jid, chiesto: bool) -> tuple[str, str]:
-        r = self.disco.con_riassunto(utente, jid)
-        trovati = self.disco.con_testo(utente, [jid])
+        if utente is None:
+            return "saltato", "non c'è più"
+        posto = self._posto(utente)
+        r = posto.con_riassunto(utente, jid)
+        trovati = posto.con_testo(utente, [jid])
         if r is None or not trovati:
             return "saltato", "non c'è più"
         if r["riassunto"]:
@@ -99,11 +108,12 @@ class Agente:
         dati, uso = claude.riassumi(testo, cartelle, self._termini(utente), self.cfg.agente_modello,
                                     self.cfg.agente_sforzo)
         # prima il posto e il nome, poi il file: nasce già accanto alla trascrizione
-        self.disco.metti_in_ordine(utente, jid, formati.titolo_pulito(dati["titolo"]),
-                                   "" if r["cartella"] else _cartella(dati, claude.AZIENDA_IGNOTA))
-        if not self.disco.scrivi_riassunto(utente, jid, claude.pagina(dati), None):
+        posto.metti_in_ordine(utente, jid, formati.titolo_pulito(dati["titolo"]),
+                              "" if r["cartella"] else _cartella(dati, claude.AZIENDA_IGNOTA))
+        if not posto.scrivi_riassunto(utente, jid, claude.pagina(dati), None):
             return "saltato", "cambiato nel frattempo"
-        self._impara(jid, dati["glossario"])
+        if not utente["lavoro"]:
+            self._impara(jid, dati["glossario"])
         return "fatto", uso
 
     def _togli_se_vuota(self, utente: dict, jid, cartella: str):
@@ -133,7 +143,7 @@ class Agente:
             return False
         jid = lavoro["job_id"]
         try:
-            risposta, errore, uso = self._rispondi(self._utente(), jid)
+            risposta, errore, uso = self._rispondi(repo.proprietario(self.pool, jid), jid)
             repo.chat_risposta(self.pool, jid, risposta, errore)
             log.info("testo %s: risposta in chat (%s)", jid, uso)
         except Exception as exc:  # noqa: BLE001 — l'errore si vede nella chat, l'agente va avanti
@@ -143,7 +153,10 @@ class Agente:
         return True
 
     def _rispondi(self, utente: dict, jid) -> tuple[str, str | None, str]:
-        r, trovati = self.disco.con_riassunto(utente, jid), self.disco.con_testo(utente, [jid])
+        if utente is None:
+            return "", NON_RIUSCITO, "senza testo"
+        posto = self._posto(utente)
+        r, trovati = posto.con_riassunto(utente, jid), posto.con_testo(utente, [jid])
         if r is None or not trovati or not r["riassunto"]:
             return "", NON_RIUSCITO, "senza riassunto"
         messaggi = repo.messaggi(self.pool, jid)[-MESSAGGI_MAX:]
@@ -153,9 +166,12 @@ class Agente:
         nuovo = dati["documento"].strip()
         # la prima volta si fanno solo domande: niente cambia prima che la persona abbia scritto
         if nuovo and nuovo != r["testo_riassunto"].strip() and any(m["chi"] == "utente" for m in messaggi):
-            if not self.disco.scrivi_riassunto(utente, jid, f"{nuovo}\n", r["riassunto_id"]):
+            if not posto.scrivi_riassunto(utente, jid, f"{nuovo}\n", r["riassunto_id"]):
                 return "", CAMBIATO, uso
-        if messaggi and messaggi[-1]["chi"] == "utente":
+        risposto = bool(messaggi) and messaggi[-1]["chi"] == "utente"
+        if risposto and utente["lavoro"]:              # un giro solo: altre domande non avrebbero risposta
+            return dati["messaggio"].strip() or "Fatto, ho corretto il riassunto.", None, uso
+        if risposto:
             if cartella := _cartella(dati):
                 self.disco.metti_in_ordine(utente, jid, "", cartella)
                 self._togli_se_vuota(utente, jid, r["cartella"])
