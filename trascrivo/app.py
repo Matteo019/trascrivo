@@ -11,7 +11,7 @@ from urllib.parse import unquote, urlsplit
 
 from fastapi import Body, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from psycopg import DataError
 from psycopg.errors import UniqueViolation
@@ -738,6 +738,11 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
     async def invio_interrotto(_request: Request, _exc: ClientDisconnect):
         """Chi carica ha annullato, o è caduta la linea: non è un errore da scrivere nei log."""
         return Response(status_code=400)
+
+    @app.post("/condividi")
+    def condividi():
+        """«Condividi» lo gestisce sw.js nel telefono. Se non c'è ancora, si apre solo la pagina."""
+        return RedirectResponse("/", 303)
 
     app.mount("/", StaticFiles(directory=CARTELLA_WEB, html=True), name="web")
     return app

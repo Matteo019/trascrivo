@@ -271,3 +271,9 @@ def test_cookie_sicuro_in_produzione(cfg, pool, utenti):
     assert "max-age" in cookie
     assert r.headers["strict-transport-security"]
 
+
+
+def test_condividi_senza_service_worker(app):
+    """Il file condiviso resta nel telefono: se sw.js non c'è ancora, si apre solo la pagina."""
+    r = TestClient(app).post("/condividi", files={"audio": ("a.m4a", b"x", "audio/mp4")}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/"

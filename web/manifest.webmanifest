@@ -6,6 +6,10 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
+  "share_target": {
+    "action": "/condividi", "method": "POST", "enctype": "multipart/form-data",
+    "params": { "files": [{ "name": "audio", "accept": ["audio/*", ".opus", ".ogg", ".mp3", ".wav", ".m4a", ".webm"] }] }
+  },
   "background_color": "#FFFFFF",
   "theme_color": "#FFFFFF",
   "icons": [

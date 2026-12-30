@@ -144,7 +144,33 @@ function disegna(v) {
   ].filter(Boolean));
 }
 
-$("scegli").addEventListener("click", () => $("file").click());
+// Su Android un campo che chiede solo audio apre il registratore invece dei file salvati: si apre l'elenco dei file
+const ANDROID = /Android/.test(navigator.userAgent);
+if (ANDROID) $("file").removeAttribute("accept");
+
+$("scegli").addEventListener("click", async () => {
+  if (!ANDROID || !window.showOpenFilePicker) { $("file").click(); return; }
+  try {
+    const scelti = await window.showOpenFilePicker({ multiple: true });
+    accodaFile(await Promise.all(scelti.map((s) => s.getFile())));
+  } catch (e) {
+    if (e.name !== "AbortError") $("file").click();
+  }
+});
+
+// gli audio mandati qui con «Condividi» da un'altra app (sw.js)
+export async function prendiCondivisi() {
+  if (!window.caches || !await caches.has("condivisi")) return;
+  const deposito = await caches.open("condivisi"), file = [];
+  for (const chiave of await deposito.keys()) {
+    const r = await deposito.match(chiave);
+    // chi lo toglie lo prende: con due finestre aperte non entra due volte
+    if (r && await deposito.delete(chiave)) {
+      file.push(new File([await r.blob()], decodeURIComponent(r.headers.get("X-Nome")), { type: r.headers.get("Content-Type") }));
+    }
+  }
+  accodaFile(file);
+}
 $("file").addEventListener("change", (ev) => {
   accodaFile([...ev.target.files]);
   ev.target.value = "";

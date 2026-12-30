@@ -8,7 +8,7 @@ import { caricaProgetti } from "./progetti.js";
 import { creaCursore, inFila, menoMovimento, presenta } from "./moto.js";
 import { aggiornaCoda } from "./coda.js";
 import { apriLettura, chiudiLettura, correzioniAperte } from "./lettura.js";
-import { caricamentiAperti, prossimo, staRegistrando } from "./carica.js";
+import { caricamentiAperti, prendiCondivisi, prossimo, staRegistrando } from "./carica.js";
 import { aggiornaRaccolta, cercate, svuotaCestino } from "./raccolta.js";
 
 // La barra in basso deve stare sempre nello schermo: su certi telefoni la pagina è più alta di quello che si vede
@@ -103,6 +103,8 @@ async function entra() {
   await vai();
   lasciaIngresso();
   riprendiAvvisi();
+  navigator.serviceWorker?.register("sw.js").catch(() => {});        // anche senza avvisi: serve a «Condividi»
+  prendiCondivisi().catch(() => messaggio("L'audio condiviso non si è aperto. Sceglilo da «Scegli i file»."));
   prossimo();                    // i file rimasti in attesa quando la sessione è scaduta ripartono
 }
 
@@ -132,6 +134,7 @@ $("esci").addEventListener("click", async () => {
   // se il server non ha chiuso la sessione, mostrare il modulo di accesso farebbe credere di essere usciti
   try { await api("POST", "/api/uscita"); } catch (e) { messaggio(`Non sei ancora uscito. ${e.message}`); return; }
   localStorage.removeItem("collegato");
+  await window.caches?.delete("condivisi");
   lasciaStare = true;
   location.replace("/");                             // ricaricando non resta niente in memoria
 });
