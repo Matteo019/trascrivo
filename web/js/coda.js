@@ -4,12 +4,10 @@ import { $, api, attivo, chiedi, data, disegnaElenco, el, messaggio, minuti, per
 import { avvisaFine } from "./avvisi.js";
 import { colore, nomeProgetto } from "./progetti.js";
 import { salta } from "./moto.js";
-import { creaPagine } from "./pagine.js";
 import { aggiornaRaccolta, titoloDi } from "./raccolta.js";
 
 let lavori = [];
 let timer = 0;
-creaPagine($("job").parentElement, () => [...$("caricamenti").children, ...$("job").children]);
 
 export async function aggiornaCoda() {
   clearTimeout(timer);

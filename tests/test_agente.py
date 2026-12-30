@@ -61,8 +61,11 @@ def test_riassunto_nella_cartella_dell_argomento(porta, anna, seafile, lavora): 
     r = anna.get(f"/api/job/{t}/riassunto").json()
     assert "### Camion" in r["testo"] and "- Berti?" in r["testo"] and "bola → bolla" in r["testo"]
     assert anna.get(f"/api/job/{t}/claude").json()["messaggi"] == []              # da solo non fa domande
-    r = anna.get(f"/api/job/{t}/riassunto?scarica=1")
+    r = anna.get(f"/api/job/{t}/riassunto?scarica=md")
     assert "lavorato" in r.headers["content-disposition"] and r.text.startswith("# Consegne di Natale")
+    r = anna.get(f"/api/job/{t}/riassunto?scarica=pdf")
+    assert r.content.startswith(b"%PDF") and ".pdf" in r.headers["content-disposition"]
+    assert anna.get(f"/api/job/{t}/riassunto?scarica=exe").status_code == 400
 
 
 def test_titolo_dal_contenuto_ma_la_cartella_scelta_resta(anna, testo_pronto, disco, seafile, lavora):  # noqa: F811

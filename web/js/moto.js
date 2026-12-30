@@ -11,7 +11,7 @@ export function muovi(cosa, da, durata = 380, ritardo = 0) {
   return cosa.animate([da, { opacity: 1, transform: "none" }], { duration: durata, delay: ritardo, easing: MORBIDA, fill: "backwards" });
 }
 
-// una dopo l'altra. Di lato, mai in altezza: pagine.js misura le voci in altezza per dividerle
+// una dopo l'altra. Di lato, mai in altezza: la lista che scorre non deve saltare
 export function inFila(voci, verso = 1, passo = 35) {
   [...voci].filter((v) => v.offsetParent).slice(0, 14).forEach((v, i) => muovi(v, { opacity: 0, transform: `translateX(${26 * verso}px)` }, 360, passo * i));
 }

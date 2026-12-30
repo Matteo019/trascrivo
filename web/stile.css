@@ -1,7 +1,6 @@
 /* La grafica del programma per PC: bianco e menta, verde, titoli grandi in Outfit, tasti a pillola, superfici di
    vetro su macchie di colore morbide. Il tema lo sceglie js/tema.js.
-   Ogni sezione sta intera nello schermo e gli elenchi si girano con i tasti (js/pagine.js). Scorrono solo i testi e
-   la chat. */
+   Ogni sezione sta intera nello schermo: scorrono solo gli elenchi, i testi e la chat. */
 
 @font-face { font-family: "Outfit"; src: url(font/outfit.woff2) format("woff2"); font-weight: 600 800; font-display: swap; }
 @font-face { font-family: "Open Sans"; src: url(font/open-sans.woff2) format("woff2"); font-weight: 400 700; font-display: swap; }
@@ -125,6 +124,8 @@ input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: var(-
 .elenco h1 { font-size: 30px; font-weight: 800; }
 .elenco > h1 { margin-bottom: 16px; }
 .spazio { flex: 1; min-height: 84px; padding: 2px; margin: 0 -2px; overflow: clip; overflow-clip-margin: 24px; }
+/* gli elenchi lunghi scorrono sotto la testata, che resta ferma */
+.spazio.scorre { overflow: hidden auto; margin: 0 -14px; padding: 2px 14px 14px; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--linea-forte) transparent; }
 .pagine { flex: none; display: flex; align-items: center; justify-content: center; gap: 16px; padding-top: 14px; }
 .pagine .bottone { width: 64px; padding: 0; }
 .pagine .bottone .icona { width: 22px; height: 22px; }
@@ -241,7 +242,6 @@ li:has(a.titolo:focus-visible) { outline: 3px solid var(--verde); outline-offset
 .ordina option { background: var(--superficie); }
 
 /* le bacheche: una per argomento */
-.spazio[hidden] + .pagine { display: none; }
 .bacheche { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr)); gap: 14px; margin-top: 14px; }
 .bacheca { min-width: 0; padding: 8px 20px 18px; border-top: 5px solid var(--striscia); }
 .bacheca h2 button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 0; border: 0; background: none; font-weight: inherit; font-size: 21px; text-align: left; letter-spacing: inherit; }

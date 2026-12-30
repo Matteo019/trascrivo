@@ -8,7 +8,7 @@ import { creaOnde } from "./onde.js";
 import { apriChat, chatAperta, chiudiChat } from "./chat.js";
 import { inNodi } from "./markdown.js";
 import { aggiornaRaccolta, conserva, elimina, mettiIn } from "./raccolta.js";
-import { apriScarica } from "./scarica.js";
+import { apriScarica, apriScaricaRiassunto } from "./scarica.js";
 
 creaOnde($("onde-lettura")).forza(0.7);
 let job = null;                // metadati del testo aperto
@@ -257,7 +257,7 @@ $("copia").addEventListener("click", async () => {
 });
 $("scarica").addEventListener("click", () => {
   if (vede === "testo") apriScarica(job);
-  else el("a", { href: `/api/job/${job.id}/riassunto?scarica=true`, download: "" }).click();
+  else apriScaricaRiassunto(job);
 });
 
 // --- ricerca nel testo -------------------------------------------------------------------------

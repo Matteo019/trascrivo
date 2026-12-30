@@ -21,8 +21,8 @@ export const testo = (id) => testi?.find((t) => t.id === id);
 // le parole cercate, per ritrovarle evidenziate aprendo un risultato
 export const cercate = (id) => (trovati?.get(id) ? $("cerca").value.trim() : "");
 
-const pagine = creaPagine($("testi").parentElement, () => [...$("testi").children]);
-const pagineBacheche = creaPagine($("bacheche").parentElement, () => [...$("bacheche").children]);
+// cambiando filtro, ordine o ricerca si riparte dall'alto
+const daCapo = () => { for (const e of ["testi", "bacheche"]) $(e).parentElement.scrollTop = 0; };
 creaPagine($("filtro-progetti"), () => [...$("filtro-progetti").children], { inRiga: true, scelta: () => $("filtro-progetti").querySelector("[aria-pressed=true]") });
 
 // restituisce gli ID appena arrivati
@@ -53,7 +53,7 @@ const ORDINI = {
   scadenza: (a, b) => (istante(a.testo_scade_il) - istante(b.testo_scade_il)) || 0,     // i conservati in fondo
 };
 $("ordina").value = localStorage.getItem("ordine") in ORDINI ? localStorage.getItem("ordine") : "recenti";
-$("ordina").addEventListener("change", () => { localStorage.setItem("ordine", $("ordina").value); disegna(); pagine.inizio(); });
+$("ordina").addEventListener("change", () => { localStorage.setItem("ordine", $("ordina").value); disegna(); daCapo(); });
 
 const presenti = () => (testi ?? []).filter((t) => !cestino?.ids.includes(t.id));
 const inArrivo = (t) => t.lavorazione === "da_fare" || t.lavorazione === "in_corso";
@@ -122,7 +122,7 @@ function disegnaBacheche() {
 }
 
 function bacheca(v) {
-  const apri = () => { mostrato = v.chi; disegna(); pagine.inizio(); };
+  const apri = () => { mostrato = v.chi; disegna(); daCapo(); };
   const parte = (nome, lista, vista, senza) => el("section", {}, el("h3", {}, nome, " ", el("small", {}, String(lista.length))),
     lista.length ? el("ul", {}, ...lista.slice(0, PER_BACHECA).map((t) => el("li", {}, el("a", { href: `#testo=${t.id}${vista}` }, titoloDi(t)))))
       : el("p", {}, senza));
@@ -151,7 +151,7 @@ function disegnaPillole() {
   $("filtro-progetti").firma = firma;
   const fuoco = $("filtro-progetti").contains(document.activeElement);
   $("filtro-progetti").replaceChildren(...voci.map(([id, nome]) => el("button", { type: "button", "aria-pressed": String(id === mostrato), class: colore(id),
-    onclick: () => { mostrato = id; disegna(); (id === "bacheche" ? pagineBacheche : pagine).inizio(); } },
+    onclick: () => { mostrato = id; disegna(); daCapo(); } },
     id === "tutti" || id === "bacheche" ? null : el("i"), nome, id === "bacheche" ? null : el("small", {}, String(quanti(id))))));
   if (fuoco) $("filtro-progetti").querySelector("[aria-pressed=true]").focus();
 }
@@ -169,7 +169,7 @@ async function cerca() {
     trovati = new Map(risultati.map((r) => [r.id, r.estratto]));
   }
   disegna();
-  if (parole_ !== cercato) pagine.inizio();
+  if (parole_ !== cercato) daCapo();
   cercato = parole_;
 }
 $("cerca").addEventListener("input", () => { clearTimeout(attesa); attesa = setTimeout(cerca, 250); });

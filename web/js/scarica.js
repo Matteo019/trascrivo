@@ -3,6 +3,8 @@
 import { $, api, el, messaggio, testiInTutto } from "./comune.js";
 
 const FORMATI = [
+  ["PDF", ".pdf", "pdf"],
+  ["Markdown", ".md", "md"],
   ["Word", ".docx", "docx"],
   ["Testo con i tempi", ".txt", "txt"],
   ["Testo senza tempi", ".txt", "txt&tempi=0"],
@@ -19,6 +21,11 @@ function mostra(titolo, voci) {
 export function apriScarica(t) {
   mostra("Scarica", FORMATI.map(([nome, estensione, formato]) =>
     el("a", { href: `/api/job/${t.id}/testo?formato=${formato}`, download: "" }, el("span", {}, nome), el("b", {}, estensione))));
+}
+
+export function apriScaricaRiassunto(t) {
+  mostra("Scarica il riassunto", [["PDF", "pdf"], ["Markdown", "md"]].map(([nome, formato]) =>
+    el("a", { href: `/api/job/${t.id}/riassunto?scarica=${formato}`, download: "" }, el("span", {}, nome), el("b", {}, `.${formato}`))));
 }
 
 export function apriScaricaInsieme(lista) {

@@ -1,7 +1,7 @@
 """
-I testi che escono dalla raccolta: .txt con o senza tempi, .srt, .vtt, .docx, e più .txt in uno .zip.
+I testi che escono dalla raccolta: .txt con o senza tempi, .md, .srt, .vtt, .docx, .pdf (pdf.py), e più .txt in un .zip.
 Le trascrizioni sono segmenti (inizio_s, fine_s, testo).
-Solo libreria standard: un .docx è uno zip con dentro XML.
+Un .docx è uno zip con dentro XML.
 """
 
 import datetime as dt
@@ -16,6 +16,7 @@ from html import escape
 from itertools import pairwise
 from urllib.parse import quote
 
+from . import pdf
 from .pipeline import PAUSA_PARAGRAFO_S, Segmento, formatta, ora, paragrafi
 
 TITOLO_MAX = 150
@@ -23,6 +24,8 @@ TESTO_MAX = 3 * 2**20            # byte di un testo corretto nella pagina
 SOTTOTITOLO_RIGA = 42            # due righe così per volta: la misura che si legge bene su uno schermo
 
 TIPI = {
+    "pdf": "application/pdf",
+    "md": "text/markdown; charset=utf-8",
     "txt": "text/plain; charset=utf-8",
     "srt": "application/x-subrip; charset=utf-8",
     "vtt": "text/vtt; charset=utf-8",
@@ -117,8 +120,13 @@ def esporta(job: dict, formato: str, tempi: bool = True) -> bytes:
 
 
 def crea(formato: str, titolo: str, segmenti: list[Segmento], tempi: bool = True) -> bytes:
+    contenuto = ((ora(p[0][0]) if tempi else "", _unito(p)) for p in paragrafi(segmenti))
     if formato == "docx":
-        return _docx(titolo, [(ora(p[0][0]) if tempi else "", _unito(p)) for p in paragrafi(segmenti)])
+        return _docx(titolo, list(contenuto))
+    if formato == "pdf":
+        return pdf.trascrizione(titolo, list(contenuto))
+    if formato == "md":
+        return _md(titolo, contenuto).encode()
     if formato == "srt":
         testo = "".join(f"{n}\n{_tempo(a, ',')} --> {_tempo(b, ',')}\n{t}\n\n"
                         for n, (a, b, t) in enumerate(_battute(segmenti), 1))
@@ -218,6 +226,15 @@ def _battute(segmenti: list[Segmento]) -> Iterator[Segmento]:
             dopo = inizio + per_carattere * sum(map(len, due))
             yield inizio, dopo, "\n".join(due)
             inizio = dopo
+
+
+def _md(titolo: str, contenuto: Iterable[tuple[str, str]]) -> str:
+    def testo(t: str) -> str:                  # quello che è stato detto non deve sembrare un comando del Markdown
+        t = re.sub(r"([\\`*_<\[])", r"\\\1", riga_pulita(t))
+        return re.sub(r"^([#>+-]|\d+(?=[.)]))", lambda m: f"{m[1]}\\" if m[1].isdigit() else f"\\{m[1]}", t)
+
+    capo = f"# {testo(titolo)}\n\n" if titolo else ""
+    return capo + "".join(f"**{quando}** {testo(t)}\n\n" if quando else f"{testo(t)}\n\n" for quando, t in contenuto)
 
 
 _W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'

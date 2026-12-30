@@ -7,7 +7,7 @@ import zipfile
 
 import pytest
 
-from trascrivo import formati
+from trascrivo import formati, pdf
 
 SEGMENTI = [(0.0, 4.0, "Buongiorno."), (4.5, 8.0, "Se a < b & b > 0, allora…"), (12.0, 15.25, "Nuovo argomento.")]
 
@@ -97,3 +97,46 @@ def test_scarica_ogni_formato(utenti, job_completato_di_anna):
         assert f"Lezione%203%20%E2%80%93%20perch%C3%A9%20la%20derivata.{formato}" in r.headers["content-disposition"]
     assert "[00:00:00]" in anna.get(url).text and "[" not in anna.get(url, params={"tempi": 0}).text
     assert anna.get(url, params={"formato": "exe"}).status_code == 400
+
+
+def test_md():
+    assert crea("md") == ("# Lezione \\<3>\n\n**00:00:00** Buongiorno. Se a \\< b & b > 0, allora…\n\n"
+                          "**00:00:12** Nuovo argomento.\n\n")
+    detti = [(0, 1, "1. primo"), (10, 11, "# titolo *no*"), (20, 21, "3 per 4")]
+    assert crea("md", detti, tempi=False).split("\n\n")[1:4] == ["1\\. primo", "\\# titolo \\*no\\*", "3 per 4"]
+
+
+RIASSUNTO = """# Reti
+
+**Argomento:** protocolli «TCP/IP»
+
+## Nel dettaglio
+
+- primo **punto** con `codice` e α → β ≥ 0 🙂
+  - dentro
+1. uno
+
+| Nome | Cosa |
+|---|---|
+| Berti [?] | documenti |
+| solo una |
+
+> citato -- con due trattini
+"""
+
+
+def test_pdf():
+    from pypdf import PdfReader
+
+    def testo(dati):
+        return [p.extract_text() for p in PdfReader(io.BytesIO(dati)).pages]
+    lungo = [(i * 30.0, i * 30 + 5.0, f"Paragrafo {i}, perché così è più lungo. " * 5) for i in range(60)]
+    pagine = testo(formati.crea("pdf", "Lezione <3>", lungo))
+    assert len(pagine) > 3 and "Lezione <3>" in pagine[0] and "00:00:30" in pagine[0] and "perché così è più" in pagine[0]
+    assert "Paragrafo 59" in pagine[-1] and f"{len(pagine)} / {len(pagine)}" in pagine[-1]
+    assert "00:00" not in testo(formati.crea("pdf", "x", SEGMENTI, False))[0]
+    [unica] = testo(pdf.da_markdown("Reti", RIASSUNTO))
+    for pezzo in ("Reti", "«TCP/IP»", "primo punto con codice e α → β ≥ 0", "Berti [?]", "citato -- con due trattini"):
+        assert pezzo in " ".join(unica.split()), pezzo
+    assert "**" not in unica and "|" not in unica
+    assert testo(formati.crea("pdf", "", []))                                  # nessuno parla: file valido, vuoto

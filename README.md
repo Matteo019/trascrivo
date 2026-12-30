@@ -122,7 +122,7 @@ che userà davvero il worker aggiungi `--secondi 300`: è la durata di un blocco
   e nel contenuto, si ordinano e si filtrano per progetto. Se ne possono scegliere più di uno da spostare,
   conservare, eliminare o scaricare in uno `.zip`.
 - **Lettura**: titolo modificabile, tempi nel margine, ricerca, copia, correzione del testo e download in
-  `.txt` (con o senza tempi), `.docx`, `.srt` e `.vtt`.
+  `.pdf`, `.docx`, `.md`, `.txt` (con o senza tempi), `.srt` e `.vtt`; un riassunto in `.pdf` o `.md`.
 - **Scadenza**: *Conserva* toglie la scadenza a un testo, *Tieni altri 7 giorni* la rimanda, *Elimina* lo
   cancella subito insieme ai dati del job (per 8 secondi si può annullare).
 - **Avvisi**: se li attivi dal menu arriva una notifica a fine lavoro, anche con la pagina chiusa. Passa dal
@@ -139,8 +139,7 @@ che userà davvero il worker aggiungi `--secondi 300`: è la durata di un blocco
   raccolta le *Bacheche* mostrano trascrizioni e riassunti divisi per argomento. Il testo va ad Anthropic. Gli altri
   utenti non hanno né il tasto né i riassunti. L'accesso (`claude setup-token`) sta in un file suo, `CLAUDE_ENV_FILE`:
   web e worker non lo leggono.
-- **Schermate**: ogni sezione sta intera nello schermo; gli elenchi si sfogliano a pagine con i tasti, o con
-  le frecce della tastiera.
+- **Schermate**: ogni sezione sta intera nello schermo; scorrono gli elenchi, i testi e la chat.
 - **Admin** (sezione *Admin*): per ogni utente vede file, ore di audio, spazio e ultimo uso; crea link di invito
   monouso (da mandare alla persona: il servizio non invia email), disattiva utenti, imposta limiti, vede la coda
   di tutti con i soli metadati, cambia le priorità, annulla i job. **Non vede titoli, testi e progetti** degli
@@ -203,7 +202,7 @@ inviti, permessi admin, intestazioni.
 | Login, sessioni, CSRF, rate limiting, intestazioni di sicurezza | ✅ fatto |
 | Inviti, pannello admin con gli utilizzi, limiti per utente, cambio password | ✅ fatto |
 | Raccolta dei testi: progetti, conservazione, ricerca, operazioni su più testi | ✅ fatto |
-| Lettura e correzione del testo, download in `.txt`, `.docx`, `.srt`, `.vtt` | ✅ fatto |
+| Lettura e correzione del testo, download in `.pdf`, `.docx`, `.md`, `.txt`, `.srt`, `.vtt` | ✅ fatto |
 | Grafica nuova, caricamento di più file, pausa, testo in diretta, avvisi anche a pagina chiusa | ✅ fatto |
 | Cancellazione dell'audio, scadenza del testo, pulizia automatica, log senza contenuti | ✅ fatto |
 | Avvisi in pagina, bozze di informativa e termini | ✅ fatto (bozze da far controllare) |

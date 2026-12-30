@@ -18,7 +18,7 @@ from psycopg.errors import UniqueViolation
 from psycopg_pool import ConnectionPool
 from starlette.requests import ClientDisconnect
 
-from . import audio, avvisi, drive, formati, orari, pipeline, repo, sicurezza
+from . import audio, avvisi, drive, formati, orari, pdf, pipeline, repo, sicurezza
 from .config import LINGUE, Config
 from .worker import elimina_audio, file_job
 
@@ -513,14 +513,18 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
         return utente
 
     @app.get("/api/job/{job_id}/riassunto")
-    def riassunto(job_id: str, scarica: bool = False, utente: dict = Depends(utente_con_agente)):
+    def riassunto(job_id: str, scarica: str = "", utente: dict = Depends(utente_con_agente)):
         r = disco.con_riassunto(utente, job_id)
         if r is None or (scarica and not r["riassunto"]):
             raise HTTPException(404, NON_TROVATO)
         if not scarica:
             return {"stato": r["lavorazione"], "versione": r["riassunto_id"], "testo": r["testo_riassunto"]}
-        return Response(r["testo_riassunto"].encode(), media_type="text/markdown; charset=utf-8", headers={
-            "Content-Disposition": formati.allegato(f"{r['titolo']} (lavorato)", "md", "riassunto")})
+        if scarica not in ("md", "pdf"):
+            raise HTTPException(400, "Formato non valido.")
+        testo = r["testo_riassunto"]
+        return Response(pdf.da_markdown(r["titolo"], testo) if scarica == "pdf" else testo.encode(),
+                        media_type=formati.TIPI[scarica], headers={
+            "Content-Disposition": formati.allegato(f"{r['titolo']} (lavorato)", scarica, "riassunto")})
 
     @app.get("/api/job/{job_id}/claude")
     def leggi_chat(job_id: str, utente: dict = Depends(utente_con_agente)):
