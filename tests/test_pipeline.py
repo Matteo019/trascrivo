@@ -17,8 +17,13 @@ def test_frasi_inventate():
 
 def test_glossario():
     g = "# commento\nderivata, integrale\n\nlimite\n"
-    assert pipeline.termini_glossario(g) == "derivata, integrale, limite"
-    assert len(pipeline.termini_glossario("x" * 2000)) == pipeline.GLOSSARIO_MAX_CARATTERI
+    assert pipeline.termini_glossario([g]) == "derivata, integrale, limite"
+    assert pipeline.termini_glossario([]) == ""
+    # più progetti: un termine a testa, senza doppioni, e mai una parola tagliata a metà
+    assert pipeline.termini_glossario([g, "Panthera\nLimite, ODBC"]) == "derivata, Panthera, integrale, Limite, ODBC"
+    lungo = pipeline.termini_glossario([", ".join(f"parola{i}" for i in range(500)), "ultima"])
+    assert "ultima" in lungo and len(lungo) <= pipeline.GLOSSARIO_MAX_CARATTERI
+    assert lungo.rsplit(", ", 1)[1] in {f"parola{i}" for i in range(500)}
 
 
 def test_formatta_paragrafi():
@@ -81,7 +86,7 @@ def rumore(secondi, *pause):
 def test_blocchi_tagliati_nelle_pause_senza_perdere_audio(monkeypatch):
     motore, modello = motore_finto(monkeypatch)
     # la pausa a 20 s è lontana dalla fine del blocco: non si taglia lì
-    segmenti = list(motore.segmenti(rumore(150, (20, 21), (53, 53.6), (108, 108.6)), "it", ""))
+    segmenti = list(motore.segmenti(rumore(150, (20, 21), (53, 53.6), (108, 108.6)), "it", []))
     tagli = [a for a, _, _ in segmenti[1:]]
     assert len(tagli) == 2 and 53 < tagli[0] < 53.6 and 108 < tagli[1] < 108.6
     assert [b for _, b, _ in segmenti] == [*tagli, 150]          # ogni blocco inizia dove finisce il precedente
@@ -90,16 +95,16 @@ def test_blocchi_tagliati_nelle_pause_senza_perdere_audio(monkeypatch):
 
 def test_ultimo_blocco_mai_di_pochi_secondi(monkeypatch):
     motore, modello = motore_finto(monkeypatch)
-    list(motore.segmenti(rumore(65), "it", ""))
+    list(motore.segmenti(rumore(65), "it", []))
     assert modello.blocchi == [65]
-    list(motore.segmenti(rumore(71), "it", ""))
+    list(motore.segmenti(rumore(71), "it", []))
     assert len(modello.blocchi) == 3 and modello.blocchi[-1] > 10
 
 
 def test_lingua_automatica_una_sola_per_file(monkeypatch):
     # nel primo blocco quasi nessuno parla: la lingua riconosciuta lì non vale per il resto del file
     motore, modello = motore_finto(monkeypatch, riconosciute=[("en", 2), ("it", 50), ("en", 50), ("en", 50)])
-    list(motore.segmenti(rumore(230), None, ""))
+    list(motore.segmenti(rumore(230), None, []))
     assert modello.lingue == [None, None, "it", "it"]
 
 

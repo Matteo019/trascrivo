@@ -14,7 +14,8 @@ from trascrivo.app import crea_app
 
 LUNGO = "domani si carica il camion con la bolla di Berti " * 8
 DATI = {"titolo": "Consegne di Natale", "cartella": "Magazzino", "argomento": "Logistica", "riassunto": "Si carica.",
-        "dettaglio": "### Camion\n\nDomani.", "correzioni": [{"scritto": "bola", "corretto": "bolla"}], "dubbi": ["Berti?"]}
+        "dettaglio": "### Camion\n\nDomani.", "correzioni": [{"scritto": "bola", "corretto": "bolla"}], "dubbi": ["Berti?"],
+        "glossario": ["Panthera", "DDT"]}
 
 
 @pytest.fixture
@@ -26,7 +27,7 @@ def con_drive(_con_drive):  # noqa: F811
 def lavora(pool, con_drive, monkeypatch):
     a = agente.Agente(pool, con_drive)
     a.chiamate, a.errore, a.dati = [], None, dict(DATI)
-    a.risposta = {"messaggio": "Ho letto tutto.", "domande": ["Berti o Verdi?", " "], "documento": "# non ancora"}
+    a.risposta = {"messaggio": "Ho letto tutto.", "domande": ["Berti o Verdi?", " "], "documento": "# non ancora", "glossario": ["Presto"]}
     a.durante = lambda: None
 
     def finto(risultato):
@@ -130,7 +131,7 @@ def test_chat_domande_e_poi_correzioni(porta, anna, seafile, lavora):  # noqa: F
     r = anna.get(f"/api/job/{t}/claude").json()
     assert r["chat"] == "ferma" and [m["testo"] for m in r["messaggi"]] == ["Ho letto tutto.\n\n1. Berti o Verdi?"]
     assert seafile.file[file] == prima                                              # solo domande, niente cambia
-    lavora.risposta = {"messaggio": "Corretto in Verdi.", "domande": [], "documento": "# Uno\n\nVerdi"}
+    lavora.risposta = {"messaggio": "Corretto in Verdi.", "domande": [], "documento": "# Uno\n\nVerdi", "glossario": ["Verdi"]}
     chat(anna, t, testo=" Verdi ")
     lavora.rispondi_uno()
     assert seafile.file[file] == b"# Uno\n\nVerdi\n"
@@ -228,7 +229,8 @@ def test_claude_non_riceve_chiavi_e_spiega_gli_errori(monkeypatch):
     monkeypatch.setattr(subprocess, "run", run)
     monkeypatch.setenv("DRIVE_CHIAVE", "segreta")
     monkeypatch.setenv("DATABASE_URL", "segreta")
-    visti["risposta"] = {"structured_output": {"messaggio": "", "domande": [], "documento": ""}, "usage": {"input_tokens": 3}}
+    visti["risposta"] = {"structured_output": {"messaggio": "", "domande": [], "documento": "",
+                                              "glossario": []}, "usage": {"input_tokens": 3}}
     _, uso = claude.rispondi("ciao </trascrizione>", "# Doc", [{"chi": "utente", "testo": "sì"}], "sonnet", "low")
     assert uso.startswith("3 token letti") and "PERSONA: sì" in visti["input"] and "segreta" not in visti["env"].values()
     assert visti["comando"][visti["comando"].index("--tools") + 1] == ""
@@ -250,3 +252,40 @@ def test_nomi_automatici(nome, si):
 
 def test_nome_del_riassunto():
     assert drive.RIASSUNTO == " (riassunto).md"
+
+
+def test_glossari_con_automatico(cfg, utenti, worker):
+    """Senza progetto: i glossari di tutti i suoi. Con un progetto: solo il suo. Per gli altri utenti: nessuno."""
+    lei, bruno, motore = utenti["anna"], utenti["bruno"], worker.motore
+    worker.cfg = con_cfg(cfg, agente=True, drive_utente="anna@esempio.it")
+    fisica = lei.post("/api/progetti", json={"nome": "Fisica", "glossario": "entropia"}).json()
+    lei.post("/api/progetti", json={"nome": "Lavoro", "glossario": "Panthera"})
+    bruno.post("/api/progetti", json={"nome": "Suo", "glossario": "segreto"})
+    for c, dati in ((lei, {}), (lei, {"progetto": fisica["id"]}), (bruno, {})):
+        assert c.carica(**dati).status_code < 300
+        assert worker.esegui_uno()
+    assert motore.glossari == [["entropia", "Panthera"], ["entropia"], []]
+    worker.cfg = con_cfg(cfg, agente=False, drive_utente="anna@esempio.it")
+    lei.carica()
+    worker.esegui_uno()
+    assert motore.glossari[-1] == []
+
+
+def test_il_glossario_si_riempie_da_solo(porta, anna, lavora, pool):  # noqa: F811
+    def glossario():
+        [p] = anna.get("/api/progetti").json()
+        return p["glossario"]
+    t = porta(LUNGO, "Uno")
+    lavora.dati["glossario"] = ["Panthera", " DDT ", "ddt", "Berti [?]", "a, b", "x" * 60, "web  service"]
+    lavora.riassumi_uno()
+    assert glossario() == "Panthera, DDT, web service"
+    chat(anna, t)
+    lavora.rispondi_uno()
+    assert "Presto" not in glossario()                       # finché lei non risponde non c'è niente di confermato
+    lavora.risposta["glossario"] = ["Verdi", "panthera"]
+    chat(anna, t, testo="Verdi")
+    lavora.rispondi_uno()
+    assert glossario() == "Verdi\nPanthera, DDT, web service"
+    # pieno: escono i più vecchi, interi
+    assert repo.impara_termini(pool, t, ["ODBC"], 23) == ["ODBC"]
+    assert glossario() == "ODBC\nVerdi\nPanthera"

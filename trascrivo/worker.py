@@ -79,7 +79,7 @@ class Worker:
 
     def esegui_uno(self) -> bool:
         """Elabora il prossimo job, se c'è. True se ne ha preso uno."""
-        job = repo.prendi_prossimo(self.pool)
+        job = repo.prendi_prossimo(self.pool, self.cfg.drive_utente if self.cfg.agente else "")
         if job is None:
             return False
         jid: UUID = job["id"]
@@ -93,7 +93,7 @@ class Worker:
             dati = self._leggi(f["wav"])
             repo.imposta_durata(self.pool, jid, len(dati) / audio.FREQUENZA)
             segmenti = pipeline.trascrivi(
-                self.motore, dati, job["lingua"], job["glossario"] or "",
+                self.motore, dati, job["lingua"], job["glossari"],
                 gia_fatti=repo.segmenti_salvati(self.pool, jid), da_secondi=job["avanzamento_s"],
                 salva=lambda nuovi, punto: repo.salva_checkpoint(self.pool, jid, nuovi, punto))
             if repo.completa(self.pool, jid, pipeline.formatta(segmenti), segmenti, self.cfg.giorni_conservazione):

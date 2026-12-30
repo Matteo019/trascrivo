@@ -11,6 +11,7 @@ from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool
 
 from .db import CANALE_AGENTE, CANALE_CODA
+from .pipeline import elenco_termini
 
 STATI_ATTIVI = ("in_coda", "in_elaborazione")
 PRIORITA_ADMIN = 10
@@ -147,6 +148,27 @@ def aggiorna_progetto(pool: ConnectionPool, utente: dict, progetto_id: int, nome
     with pool.connection() as c:
         return c.execute("UPDATE progetti SET nome = %s, glossario = %s WHERE id = %s AND proprietario_id = %s "
                          "RETURNING id, nome, glossario", (nome, glossario, progetto_id, utente["id"])).fetchone()
+
+
+def impara_termini(pool: ConnectionPool, job_id: UUID, termini: list[str], massimo: int) -> list[str]:
+    """Aggiunge i termini nuovi in cima al glossario del progetto del testo: Whisper ne legge solo l'inizio."""
+    with pool.connection() as c:
+        p = c.execute("SELECT id, glossario FROM progetti WHERE id = (SELECT progetto_id FROM job WHERE id = %s) "
+                      "FOR UPDATE", (job_id,)).fetchone()
+        if p is None:
+            return []
+        noti = {t.casefold() for t in elenco_termini(p["glossario"])}
+        nuovi = []
+        for t in termini:
+            if t.casefold() not in noti:
+                noti.add(t.casefold())
+                nuovi.append(t)
+        if nuovi:
+            intero = f"{', '.join(nuovi)}\n{p['glossario']}".strip()
+            if len(intero) > massimo:                       # i più vecchi escono, mai una parola a metà
+                intero = intero[:max(intero.rfind(s, 0, massimo) for s in ",\n")]
+            c.execute("UPDATE progetti SET glossario = %s WHERE id = %s", (intero, p["id"]))
+        return nuovi
 
 
 def elimina_progetto(pool: ConnectionPool, utente: dict, progetto_id: int) -> bool:
@@ -579,8 +601,12 @@ def rimetti_in_coda_interrotti(pool: ConnectionPool) -> int:
         return c.execute("UPDATE job SET stato = 'in_coda' WHERE stato = 'in_elaborazione'").rowcount
 
 
-def prendi_prossimo(pool: ConnectionPool) -> dict | None:
-    """Il prossimo job: prima per priorità, poi per ordine di arrivo. SKIP LOCKED: mai due worker sullo stesso."""
+def prendi_prossimo(pool: ConnectionPool, automatico: str = "") -> dict | None:
+    """Il prossimo job: prima per priorità, poi per ordine di arrivo. SKIP LOCKED: mai due worker sullo stesso.
+
+    `glossari` è quello del progetto. Senza progetto, per l'utente con l'email `automatico` sono quelli di tutti i
+    suoi: l'argomento lo si saprà solo dopo.
+    """
     with pool.connection() as c:
         return c.execute(
             "UPDATE job j SET stato = 'in_elaborazione', iniziato_il = coalesce(j.iniziato_il, now()) "
@@ -588,7 +614,9 @@ def prendi_prossimo(pool: ConnectionPool) -> dict | None:
             "      LIMIT 1 FOR UPDATE SKIP LOCKED) prossimo "
             "WHERE j.id = prossimo.id "
             "RETURNING j.id, j.lingua, j.modello, j.durata_s, j.avanzamento_s, "
-            "(SELECT glossario FROM progetti WHERE id = j.progetto_id) AS glossario").fetchone()
+            "ARRAY(SELECT p.glossario FROM progetti p WHERE p.glossario <> '' AND (p.id = j.progetto_id OR "
+            "      (j.progetto_id IS NULL AND p.proprietario_id = j.proprietario_id AND p.proprietario_id = "
+            "       (SELECT id FROM utenti WHERE email = %s))) ORDER BY p.id) AS glossari", (automatico,)).fetchone()
 
 
 def segmenti_salvati(pool: ConnectionPool, job_id: UUID) -> list[tuple[float, float, str]]:

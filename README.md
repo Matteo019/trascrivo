@@ -115,7 +115,8 @@ che userà davvero il worker aggiungi `--secondi 300`: è la durata di un blocco
 
 - **Trascrivere**: trascina o scegli uno o più file (opus/ogg, mp3, wav, m4a, webm), oppure registra dal
   microfono, con pausa e indicatore di livello. Scegli lingua e progetto (il titolo è il nome del file, si cambia dopo aprendo il testo): il glossario del progetto aiuta
-  Whisper con i termini tecnici. Nella coda vedi la tua posizione e, durante il lavoro, il testo che cresce.
+  Whisper con i termini tecnici. Con i riassunti accesi, «Automatico» usa i glossari di
+  tutti i progetti insieme, e Claude ci aggiunge da solo i termini dei testi che riassume e quelli chiariti in chat. Nella coda vedi la tua posizione e, durante il lavoro, il testo che cresce.
 - **Raccolta**: tutti i testi finiti, con data, durata, parole, dimensione e scadenza. Si cercano nel titolo
   e nel contenuto, si ordinano e si filtrano per progetto. Se ne possono scegliere più di uno da spostare,
   conservare, eliminare o scaricare in uno `.zip`.

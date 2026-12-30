@@ -12,6 +12,7 @@ import logging
 import re
 import time
 from collections.abc import Callable, Iterator
+from itertools import zip_longest
 from typing import Protocol
 
 import numpy as np
@@ -48,14 +49,26 @@ def inventato(testo: str) -> bool:
     return all(re.sub(r"[!?]+$", ".", f.strip()) in INVENTATE for f in frasi)
 
 
-def termini_glossario(glossario: str) -> str:
-    """Termini (uno per riga o separati da virgola, # = commento) in una riga per Whisper."""
-    termini = []
-    for riga in glossario.splitlines():
-        riga = riga.strip()
-        if riga and not riga.startswith("#"):
-            termini.extend(t.strip() for t in riga.split(",") if t.strip())
-    return ", ".join(termini)[:GLOSSARIO_MAX_CARATTERI]
+def elenco_termini(glossario: str) -> list[str]:
+    """I termini di un glossario: uno per riga o separati da virgola, # = commento."""
+    return [t.strip() for riga in glossario.splitlines() if not riga.strip().startswith("#")
+            for t in riga.split(",") if t.strip()]
+
+
+def termini_glossario(glossari: list[str]) -> str:
+    """Termini (uno per riga o separati da virgola, # = commento) in una riga per Whisper, senza doppioni.
+
+    Con più glossari se ne prende uno a testa per giro: se non ci stanno tutti, nessun progetto resta fuori.
+    """
+    scelti, lunghezza = {}, 0
+    for termine in (t for giro in zip_longest(*map(elenco_termini, glossari)) for t in giro if t):
+        if termine.casefold() in scelti:
+            continue
+        lunghezza += len(termine) + 2
+        if lunghezza - 2 > GLOSSARIO_MAX_CARATTERI:
+            break
+        scelti[termine.casefold()] = termine
+    return ", ".join(scelti.values())
 
 
 def fine_blocco(audio: np.ndarray, inizio: int) -> int:
@@ -68,7 +81,8 @@ def fine_blocco(audio: np.ndarray, inizio: int) -> int:
 
 
 class Motore(Protocol):
-    def segmenti(self, audio: np.ndarray, lingua: str | None, glossario: str) -> Iterator[tuple[float, float, str]]:
+    def segmenti(self, audio: np.ndarray, lingua: str | None,
+                 glossari: list[str]) -> Iterator[tuple[float, float, str]]:
         """Segmenti (inizio_s, fine_s, testo) relativi all'audio passato (PCM 16 bit), generati man mano."""
 
     def scarica(self):
@@ -103,8 +117,8 @@ class WhisperLocale:
             gc.collect()
             log.info("modello tolto dalla memoria: niente da trascrivere")
 
-    def segmenti(self, audio, lingua, glossario):
-        termini = termini_glossario(glossario)
+    def segmenti(self, audio, lingua, glossari):
+        termini = termini_glossario(glossari)
         inizio = 0
         while inizio < len(audio):
             fine, da = fine_blocco(audio, inizio), inizio / FREQUENZA
@@ -132,7 +146,7 @@ class Annullato(Exception):
 Segmento = tuple[float, float, str]
 
 
-def trascrivi(motore: Motore, audio: np.ndarray, lingua: str, glossario: str, gia_fatti: list[Segmento],
+def trascrivi(motore: Motore, audio: np.ndarray, lingua: str, glossari: list[str], gia_fatti: list[Segmento],
               da_secondi: float, salva: Callable[[list[Segmento], float], bool]) -> list[Segmento]:
     """
     Trascrive da `da_secondi` in poi. `gia_fatti` sono i segmenti confermati delle esecuzioni precedenti.
@@ -145,7 +159,7 @@ def trascrivi(motore: Motore, audio: np.ndarray, lingua: str, glossario: str, gi
     inizio_campione = int(da_secondi * FREQUENZA)
     ultimo_salvataggio = time.monotonic()
     precedente = segmenti[-1][2] if segmenti else ""
-    for a, b, testo in motore.segmenti(audio[inizio_campione:], None if lingua == "auto" else lingua, glossario):
+    for a, b, testo in motore.segmenti(audio[inizio_campione:], None if lingua == "auto" else lingua, glossari):
         a, b = round(float(a) + da_secondi, 2), round(float(b) + da_secondi, 2)
         if testo and not inventato(testo) and testo != precedente:   # niente cicli di frasi uguali
             segmenti.append((a, b, testo))

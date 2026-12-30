@@ -28,6 +28,9 @@ ATTESA_MINUTI = 30               # limite del piano, rete, token scaduto
 RIPROVA_MINUTI = 5
 GUARDA_OGNI_S = 600              # ogni quanto si cercano i file messi a mano sul drive
 MESSAGGI_MAX = 40                # della chat, riletti a ogni risposta
+TERMINI_MAX = 10                 # che un testo può aggiungere al glossario del suo progetto
+GLOSSARIO_MAX = 5000             # caratteri, come nella pagina
+TERMINE = re.compile(r"\w[\w .+#&/'-]{1,39}")     # niente virgole, che separano, né [?]
 # i nomi che danno Trascrivo e i registratori dei telefoni: solo questi si cambiano
 AUTOMATICO = re.compile(r"(Trascrizione del \d{4}-\d\d-\d\d|Registrazione del \d{1,2} [a-z]+,?( alle( ore)?)?)"
                         r" \d{1,2}[ .:]\d\d( \(\d+\))?$|Voce \d{6} \d{6}( \(\d+\))?$|(AUD|PTT)-\d{8}-WA\d+$")
@@ -96,7 +99,15 @@ class Agente:
                                    "" if r["cartella"] else argomento)
         if not self.disco.scrivi_riassunto(utente, jid, claude.pagina(dati), None):
             return "saltato", "cambiato nel frattempo"
+        self._impara(jid, dati["glossario"])
         return "fatto", uso
+
+    def _impara(self, jid, termini: list[str]):
+        """Il glossario si riempie da solo: le prossime registrazioni partono con i nomi già giusti."""
+        buoni = [t for t in (" ".join(t.split()) for t in termini) if TERMINE.fullmatch(t)][:TERMINI_MAX]
+        nuovi = repo.impara_termini(self.pool, jid, buoni, GLOSSARIO_MAX)
+        if nuovi:
+            log.info("testo %s: %d termini nuovi nel glossario", jid, len(nuovi))
 
     def rispondi_uno(self) -> bool:
         """La prossima chat che aspetta una risposta. True se ne ha presa una."""
@@ -126,6 +137,8 @@ class Agente:
         if nuovo and nuovo != r["testo_riassunto"].strip() and any(m["chi"] == "utente" for m in messaggi):
             if not self.disco.scrivi_riassunto(utente, jid, f"{nuovo}\n", r["riassunto_id"]):
                 return "", CAMBIATO, uso
+        if messaggi and messaggi[-1]["chi"] == "utente":
+            self._impara(jid, dati["glossario"])
         domande = [d.strip() for d in dati["domande"] if d.strip()][:5]
         testo = "\n\n".join(filter(None, (dati["messaggio"].strip(),
                                           "\n".join(f"{n}. {d}" for n, d in enumerate(domande, 1)))))

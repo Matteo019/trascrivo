@@ -87,8 +87,10 @@ class MotoreFinto:
 
     def __init__(self):
         self.ripartenze = []
+        self.glossari = []
 
-    def segmenti(self, dati, lingua, glossario):
+    def segmenti(self, dati, lingua, glossari):
+        self.glossari.append(glossari)
         self.ripartenze.append(len(dati))
         durata = len(dati) / audio.FREQUENZA
         for i in range(int(durata // 10)):

@@ -88,6 +88,7 @@ async function prova(azione) {
 
 $("gestisci-progetti").addEventListener("click", () => {
   $("errore-progetti").textContent = "";
+  $("glossari-automatico").hidden = !sessione.io?.agente;
   $("dialogo-progetti").showModal();
 });
 

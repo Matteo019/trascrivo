@@ -42,6 +42,13 @@ Prepara la scheda di contesto di questa trascrizione. Non fare un riassunto.
 - termini: i termini tecnici, i nomi e le sigle che contano, scritti giusti.
 - correzioni: le parole che nel contesto non tornano, con la forma probabile e quanto ne sei sicuro."""
 
+# i termini finiscono nel glossario del progetto, che Whisper legge prima di trascrivere
+GLOSSARIO = """\
+- glossario: al massimo 10 nomi propri, sigle e termini del mestiere che torneranno in altre registrazioni sullo \
+stesso argomento e che il riconoscimento vocale può sbagliare, scritti giusti, da una a tre parole. Se c'è, la parola \
+italiana; quella inglese solo se nella registrazione è stata detta così. Solo quelli di cui sei sicuro: mai parole \
+comuni, mai nomi incerti. Vuoto se non ce ne sono."""
+
 RIASSUNTO = f"""\
 Scrivi il documento di lavoro di questa trascrizione, per chi non ha ascoltato la registrazione. Usa le parole \
 corrette, \
@@ -62,11 +69,12 @@ Se è così corta che ripeterebbe il riassunto, lascialo vuoto.
 - correzioni: solo le parole che hai davvero corretto e che contano per il senso.
 - dubbi: i punti che non si capiscono o che potresti avere interpretato male, solo se cambiano il senso: al massimo 5, \
 una riga ciascuno, i più importanti per primi. Vuoto se non ce ne sono.
+{GLOSSARIO}
 Hai anche una scheda di contesto preparata prima. È un aiuto, non una fonte: se non coincide con la trascrizione, \
 vale la trascrizione. Le correzioni con sicurezza bassa vanno trattate come dubbi. Chi legge non sa che la scheda \
 esiste: non nominarla."""
 
-CHAT = """\
+CHAT = f"""\
 Con la persona che ha fatto la registrazione stai perfezionando il documento ricavato dalla trascrizione. Lei \
 sa che cosa \
 è stato detto davvero, tu hai la trascrizione e il documento di adesso.
@@ -77,6 +85,7 @@ strani. Al massimo 5, le più importanti per prime, una riga ciascuna, ognuna co
 e l'ora \
 [mm:ss] se c'è. Non chiedere quello che si capisce già dal testo, né due volte la stessa cosa. Vuoto se è tutto chiaro.
 - documento: il documento intero aggiornato, in Markdown, solo se va cambiato; altrimenti vuoto.
+{GLOSSARIO} Qui solo quelli che ha appena confermato o corretto lei.
 Se la conversazione è vuota, comincia tu: fai le domande e non cambiare ancora il documento.
 Quando risponde, correggi in tutto il documento, togli da «Da controllare» i punti chiariti (e la sezione, se resta \
 vuota) e di' in una riga che cosa hai cambiato. Se non sa una cosa, lascia [?] e vai avanti. Tieni la struttura \
@@ -96,8 +105,9 @@ SCHEMA_SCHEDA = _oggetto(
         scritto=_TESTO, corretto=_TESTO, sicurezza={"type": "string", "enum": ["alta", "media", "bassa"]})})
 SCHEMA_RIASSUNTO = _oggetto(
     titolo=_TESTO, cartella=_TESTO, argomento=_TESTO, riassunto=_TESTO, dettaglio=_TESTO,
-    correzioni={"type": "array", "items": _oggetto(scritto=_TESTO, corretto=_TESTO)}, dubbi=_ELENCO)
-SCHEMA_CHAT = _oggetto(messaggio=_TESTO, domande=_ELENCO, documento=_TESTO)
+    correzioni={"type": "array", "items": _oggetto(scritto=_TESTO, corretto=_TESTO)}, dubbi=_ELENCO,
+    glossario=_ELENCO)
+SCHEMA_CHAT = _oggetto(messaggio=_TESTO, domande=_ELENCO, documento=_TESTO, glossario=_ELENCO)
 
 
 def _errore(risposta: dict) -> ErroreClaude:
