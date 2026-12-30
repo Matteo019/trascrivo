@@ -40,6 +40,7 @@ SELEZIONE_MAX = 1000           # testi in una sola operazione sulla raccolta
 TOLLERANZA_S = 30              # una registrazione si ferma da sola al limite, ma può finire qualche istante dopo
 # niente script, stili o risorse esterne né inline: tutto dal servizio stesso
 CARICAMENTI_MAX = 10             # file mandati a pezzi e lasciati a metà, per utente
+MESSAGGIO_MAX = 4000             # caratteri di un messaggio a Claude
 CORRETTO_ALTROVE = ("Questo testo è stato corretto anche da un'altra parte. Copia le tue correzioni, "
                     "poi ricarica la pagina.")
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; "
@@ -222,7 +223,7 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
         return {"email": utente["email"], "nome": utente["nome"], "ruolo": utente["ruolo"],
                 "csrf": utente["csrf"], "limiti": limiti(utente), "lingue": LINGUE,
                 "lingua_predefinita": cfg.lingua, "conservazione_giorni": cfg.giorni_conservazione,
-                "drive": disco.di(utente),
+                "drive": disco.di(utente), "agente": con_agente(utente),
                 "chiave_avvisi": avvisi.chiave_pubblica(pool)}
 
     # --- avvisi a fine lavoro ------------------------------------------------
@@ -494,6 +495,46 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
         riserva = f"trascrizione_{dt.date.today():%Y%m%d}_{str(job['id'])[:8]}"
         return Response(file, media_type=formati.TIPI[formato],
                         headers={"Content-Disposition": formati.allegato(job["titolo"], formato, riserva)})
+
+    # --- riassunti e chat con Claude: solo per l'utente del drive -----------------
+
+    def con_agente(utente: dict) -> bool:
+        return cfg.agente and disco.di(utente)
+
+    def utente_con_agente(utente: dict = Depends(utente_corrente)) -> dict:
+        if not con_agente(utente):
+            raise HTTPException(404, NON_TROVATO)
+        return utente
+
+    @app.get("/api/job/{job_id}/riassunto")
+    def riassunto(job_id: str, scarica: bool = False, utente: dict = Depends(utente_con_agente)):
+        r = disco.con_riassunto(utente, job_id)
+        if r is None or (scarica and not r["riassunto"]):
+            raise HTTPException(404, NON_TROVATO)
+        if not scarica:
+            return {"stato": r["lavorazione"], "versione": r["riassunto_id"], "testo": r["testo_riassunto"]}
+        return Response(r["testo_riassunto"].encode(), media_type="text/markdown; charset=utf-8", headers={
+            "Content-Disposition": formati.allegato(f"{r['titolo']} (riassunto)", "md", "riassunto")})
+
+    @app.get("/api/job/{job_id}/claude")
+    def leggi_chat(job_id: str, utente: dict = Depends(utente_con_agente)):
+        chat = repo.chat_di(pool, utente, job_id)
+        if chat is None:
+            raise HTTPException(404, NON_TROVATO)
+        return chat
+
+    @app.post("/api/job/{job_id}/claude")
+    def scrivi_chat(job_id: str, dati: dict = Body(...), utente: dict = Depends(utente_con_agente)):
+        """Con «testo» si risponde a Claude; senza, comincia lui, o riprova dopo un errore."""
+        testo = str(dati.get("testo") or "").strip()
+        if len(testo) > MESSAGGIO_MAX:
+            raise HTTPException(400, f"Al massimo {MESSAGGIO_MAX} caratteri.")
+        esito = repo.chat_scrivi(pool, utente, job_id, testo)
+        if esito is None:
+            raise HTTPException(404, NON_TROVATO)
+        if not esito:
+            raise HTTPException(409, "Claude sta ancora rispondendo.")
+        return leggi_chat(job_id, utente)
 
     # --- raccolta: i testi finiti -------------------------------------------
 

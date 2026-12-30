@@ -84,6 +84,11 @@ class Config:
     drive_indirizzo: str = ""
     drive_chiave: str = field(default="", repr=False)
     drive_utente: str = ""
+    # riassunti e chat con Claude, solo per l'utente del drive: il testo va a un servizio esterno (claude.py)
+    agente: bool = False
+    agente_modello: str = "sonnet"
+    agente_sforzo: str = "low"
+    agente_al_giorno: int = 20
 
     @property
     def cartella_audio(self) -> Path:
@@ -129,4 +134,8 @@ def carica() -> Config:
         giorni_invito=_intero("INVITO_GIORNI", 7, minimo=1),
         accessi_chiusi=_ore("ACCESSI_CHIUSI"),
         **_drive(),
+        agente=_booleano("AGENTE", False),
+        agente_modello=_testo("AGENTE_MODELLO", "sonnet"),
+        agente_sforzo=_scelta("AGENTE_SFORZO", "low", ("low", "medium", "high")),
+        agente_al_giorno=_intero("AGENTE_AL_GIORNO", 20, minimo=1),
     )

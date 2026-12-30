@@ -21,7 +21,8 @@ domestico, e il ruolo di chi lo usa rispetto alle persone registrate.]
 Permette agli utenti invitati di caricare file audio, o di registrarli dal browser, e di ottenerne la
 trascrizione in testo. La trascrizione avviene **sul server del titolare**, con un modello di riconoscimento
 vocale eseguito in locale (Whisper). Audio e testo **non vengono inviati a servizi di trascrizione o di
-intelligenza artificiale di terzi**.
+intelligenza artificiale di terzi**. [Se attivi, i riassunti con Claude riguardano solo i testi dell'account del
+titolare, che li manda ad Anthropic: i testi degli altri utenti non ci passano mai.]
 
 I testi finiti restano in una raccolta personale, dove l'utente può leggerli, correggerli, ordinarli in
 progetti, cercarli e scaricarli.

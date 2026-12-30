@@ -45,6 +45,8 @@
     <symbol id="i-giu" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-spunta" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-progetto" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></g></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11h-9l-5 4v-4H4zM8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-manda" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-chiuso" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></g></symbol>
     <symbol id="i-aperto" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.7-1.5"/></g></symbol>
   </defs>
@@ -189,6 +191,7 @@
           </select>
         </label>
       </div>
+      <div class="spazio" hidden><ul id="bacheche" class="bacheche" aria-label="Bacheche per argomento"></ul></div>
       <div class="spazio"><ul id="testi" class="testi pannello" aria-label="Testi"></ul></div>
       <p id="nessun-testo" class="nessuno" role="status" hidden></p>
       <div id="raccolta-vuota" class="vuoto pannello" hidden>
@@ -222,6 +225,10 @@
       <h1><span id="titolo" role="textbox" aria-label="Titolo" contenteditable="true" spellcheck="false" enterkeyhint="done"></span></h1>
       <p id="dettagli"></p>
     </div>
+    <div id="vede" class="interruttore tasti" role="group" aria-label="Cosa leggere" hidden>
+      <button type="button" data-vede="testo" aria-pressed="true">Trascrizione</button>
+      <button type="button" data-vede="riassunto" aria-pressed="false">Riassunto</button>
+    </div>
     <form id="form-trova" class="cerca" role="search">
       <svg class="icona" aria-hidden="true"><use href="#i-cerca"/></svg>
       <input type="search" id="trova" aria-label="Cerca in questo testo" placeholder="Cerca nel testo" autocomplete="off" maxlength="200" enterkeyhint="search">
@@ -230,13 +237,24 @@
       <button type="button" id="trova-dopo" aria-label="Risultato successivo"><svg class="icona" aria-hidden="true"><use href="#i-giu"/></svg></button>
     </form>
   </header>
+  <div class="tavolo">
   <article class="foglio">
     <div id="onde-lettura" class="onde" aria-hidden="true" hidden></div>
     <p id="nota-testo" role="status"></p>
     <div id="pagina"><div id="testo"></div></div>
   </article>
+  <aside id="chat" class="chat" aria-label="Chat con Claude Code" hidden>
+    <header><h2>Claude Code</h2><button type="button" id="chiudi-chat" class="tondo" aria-label="Chiudi la chat" title="Chiudi la chat"><svg class="icona" aria-hidden="true"><use href="#i-chiudi"/></svg></button></header>
+    <div class="chat-foglio"><div id="chat-testi" aria-live="polite"></div></div>
+    <form id="form-chat">
+      <textarea id="chat-scrivi" rows="2" maxlength="4000" aria-label="Scrivi a Claude" placeholder="Rispondi, o chiedi una modifica" enterkeyhint="send"></textarea>
+      <button type="submit" id="chat-manda" class="tondo" aria-label="Manda" title="Manda"><svg class="icona" aria-hidden="true"><use href="#i-manda"/></svg></button>
+    </form>
+  </aside>
+  </div>
   <footer class="barra-lettura">
     <div class="azioni" id="azioni-lettura">
+      <button type="button" id="claude" class="bottone" aria-pressed="false" hidden><svg class="icona" aria-hidden="true"><use href="#i-chat"/></svg>Claude Code</button>
       <button type="button" id="copia" class="bottone"><svg class="icona" aria-hidden="true"><use href="#i-copia"/></svg>Copia</button>
       <button type="button" id="correggi" class="bottone"><svg class="icona" aria-hidden="true"><use href="#i-matita"/></svg>Correggi</button>
       <button type="button" id="scarica" class="bottone primario"><svg class="icona" aria-hidden="true"><use href="#i-scarica"/></svg>Scarica</button>

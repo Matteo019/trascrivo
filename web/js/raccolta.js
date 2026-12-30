@@ -8,7 +8,8 @@ import { apriScarica, apriScaricaInsieme } from "./scarica.js";
 
 const RIPENSAMENTO = 8000;         // tempo per annullare un'eliminazione
 let testi = null;                  // null = non ancora arrivati dal server
-let mostrato = "tutti";            // progetto mostrato: "tutti", "nessuno" oppure un ID
+let mostrato = null;               // progetto mostrato: "bacheche", "tutti", "nessuno" oppure un ID
+let attesaRiassunti = 0;
 let trovati = null;                // risultati della ricerca, ID -> pezzo di testo; null = nessuna ricerca
 let freschi = new Set();           // appena arrivati
 let cestino = null;                // { ids, timer }: eliminati, ma si può ancora tornare indietro
@@ -21,6 +22,7 @@ export const testo = (id) => testi?.find((t) => t.id === id);
 export const cercate = (id) => (trovati?.get(id) ? $("cerca").value.trim() : "");
 
 const pagine = creaPagine($("testi").parentElement, () => [...$("testi").children]);
+const pagineBacheche = creaPagine($("bacheche").parentElement, () => [...$("bacheche").children]);
 creaPagine($("filtro-progetti"), () => [...$("filtro-progetti").children], { inRiga: true, scelta: () => $("filtro-progetti").querySelector("[aria-pressed=true]") });
 
 // restituisce gli ID appena arrivati
@@ -30,6 +32,9 @@ export async function aggiornaRaccolta() {
   if (!sessione.io) return new Set();
   const arrivati = freschi = new Set(testi ? nuovi.map((t) => t.id).filter((id) => !testo(id)) : []);
   testi = nuovi;
+  mostrato ??= sessione.io.agente ? "bacheche" : "tutti";
+  clearTimeout(attesaRiassunti);
+  if (sessione.io.agente && testi.some(inArrivo)) attesaRiassunti = setTimeout(() => { if (!document.hidden && sessione.io) aggiornaRaccolta(); }, 15000);
   if (trovati) await cerca();
   else disegna();
   freschi = new Set();
@@ -51,13 +56,16 @@ $("ordina").value = localStorage.getItem("ordine") in ORDINI ? localStorage.getI
 $("ordina").addEventListener("change", () => { localStorage.setItem("ordine", $("ordina").value); disegna(); pagine.inizio(); });
 
 const presenti = () => (testi ?? []).filter((t) => !cestino?.ids.includes(t.id));
-const inProgetto = (t, c) => c === "tutti" || (t.progetto_id ?? "nessuno") === c;
+const inArrivo = (t) => t.lavorazione === "da_fare" || t.lavorazione === "in_corso";
+const aBacheche = () => mostrato === "bacheche" && !trovati;          // cercando si vede l'elenco
+const inProgetto = (t, c) => c === "tutti" || c === "bacheche" || (t.progetto_id ?? "nessuno") === c;
 const visibili = () => presenti().filter((t) => inProgetto(t, mostrato) && (!trovati || trovati.has(t.id))).sort(ORDINI[$("ordina").value]);
 
 function disegna() {
   if (!testi) return;
   disegnaPillole();
-  const righe = visibili();
+  const righe = aBacheche() ? [] : visibili();
+  disegnaBacheche();
   for (const id of scelti) if (!righe.some((t) => t.id === id)) scelti.delete(id);      // non si agisce su quello che non si vede
   disegnaElenco($("testi"), righe, (t) => [t, trovati?.get(t.id), $("cerca").value, colore(t.progetto_id), nomeProgetto(t.progetto_id)], riga);
   const somma = (campo) => righe.reduce((s, t) => s + t[campo], 0);
@@ -65,8 +73,8 @@ function disegna() {
   $("riga-elenco").hidden = $("testi").parentElement.hidden = !righe.length;
   const vuota = !presenti().length;
   $("raccolta-vuota").hidden = !vuota;
-  $("nessun-testo").hidden = vuota || righe.length > 0;
-  $("nessun-testo").textContent = trovati ? `Nessun testo con «${$("cerca").value.trim()}»${mostrato === "tutti" ? "" : " in questo progetto"}.` : "Questo progetto è vuoto.";
+  $("nessun-testo").hidden = vuota || righe.length > 0 || aBacheche();
+  $("nessun-testo").textContent = trovati ? `Nessun testo con «${$("cerca").value.trim()}»${typeof mostrato !== "number" ? "" : " in questo progetto"}.` : "Questo progetto è vuoto.";
   for (const n of ["form-cerca", "filtro-progetti"]) $(n).hidden = vuota && !trovati;
   disegnaScelta();
 }
@@ -81,7 +89,7 @@ function riga(t) {
     rimasti ? el("span", { class: rimasti.giorni <= 1 ? "urgente" : null, title: `Scade ${giorno(t.testo_scade_il)}` }, rimasti.testo) : t.sul_drive ? "sul Drive" : "conservato");
   return el("li", { class: `${colore(t.progetto_id)}${freschi.has(t.id) ? " fresco" : ""}` }, el("div", { class: "testo-riga" },
     el("label", { class: "scelta" }, el("input", { type: "checkbox", "aria-label": `Scegli «${nome}»`, "data-azione": "scegli" })),
-    el("div", { class: "corpo" }, titolo, dettagli,
+    el("div", { class: "corpo" }, titolo, dettagli, voceRiassunto(t),
       estratto && el("p", { class: "estratto" }, ...evidenzia(estratto))),
     el("p", { class: "misura" }, parole(t.parole), el("br"), peso(t.dimensione)),
     el("p", { class: "durata" }, durata[0], durata[1] && el("small", {}, durata[1])),
@@ -91,6 +99,38 @@ function riga(t) {
       icona("chiuso"), el("span", {}, rimasti ? "Conserva" : "Conservato")),
       tondo("scarica", `Scarica «${nome}»`, "scarica", () => apriScarica(t)),
       tondo("cestino", `Elimina «${nome}»`, "elimina", () => elimina([t])))));
+}
+
+function voceRiassunto(t) {
+  if (!sessione.io.agente) return null;
+  if (t.ha_riassunto) return el("a", { class: "del-riassunto", href: `#testo=${t.id}&vista=riassunto`, "data-azione": "riassunto" }, icona("raccolta"), "Riassunto");
+  return inArrivo(t) ? el("p", { class: "dettagli" }, "Riassunto in arrivo") : null;
+}
+
+// --- bacheche: una per argomento, con le trascrizioni e i riassunti ------------------------------------
+
+const PER_BACHECA = 3;
+function disegnaBacheche() {
+  const si = aBacheche() && presenti().length > 0;
+  $("bacheche").parentElement.hidden = !si;
+  const suoi = (c) => presenti().filter((t) => inProgetto(t, c)).sort(ORDINI.recenti);
+  const voci = !si ? [] : [...progetti.map((c) => ({ id: String(c.id), chi: c.id, nome: c.nome, testi: suoi(c.id) })),
+    { id: "nessuno", chi: "nessuno", nome: "Senza progetto", testi: suoi("nessuno") }]
+    .filter((v) => v.chi !== "nessuno" || v.testi.length)
+    .sort((a, b) => Date.parse(b.testi[0]?.creato_il ?? 0) - Date.parse(a.testi[0]?.creato_il ?? 0));       // le vuote in fondo
+  disegnaElenco($("bacheche"), voci, (v) => [v.nome, colore(v.chi), v.testi.map((t) => [t.id, t.titolo, t.ha_riassunto, inArrivo(t)])], bacheca);
+}
+
+function bacheca(v) {
+  const apri = () => { mostrato = v.chi; disegna(); pagine.inizio(); };
+  const parte = (nome, lista, vista, senza) => el("section", {}, el("h3", {}, nome, " ", el("small", {}, String(lista.length))),
+    lista.length ? el("ul", {}, ...lista.slice(0, PER_BACHECA).map((t) => el("li", {}, el("a", { href: `#testo=${t.id}${vista}` }, titoloDi(t)))))
+      : el("p", {}, senza));
+  const riassunti = v.testi.filter((t) => t.ha_riassunto);
+  return el("li", { class: `bacheca pannello ${colore(v.chi)}` },
+    el("h2", {}, el("button", { type: "button", "data-azione": "apri", onclick: apri }, el("span", {}, v.nome), icona("dopo"))),
+    el("div", { class: "due-parti" }, parte("Trascrizioni", v.testi, "", "Ancora nessuna"),
+      parte("Riassunti", riassunti, "&vista=riassunto", v.testi.some(inArrivo) ? "In arrivo" : "Ancora nessuno")));
 }
 
 function evidenzia(t) {
@@ -104,14 +144,15 @@ function evidenzia(t) {
 function disegnaPillole() {
   if (typeof mostrato === "number" && !nomeProgetto(mostrato)) mostrato = "tutti";
   const quanti = (c) => presenti().filter((t) => inProgetto(t, c)).length;
-  const voci = [["tutti", "Tutti"], ...progetti.map((c) => [c.id, c.nome])];
+  const voci = [...(sessione.io.agente ? [["bacheche", "Bacheche"]] : []), ["tutti", "Tutti"], ...progetti.map((c) => [c.id, c.nome])];
   if (progetti.length && (quanti("nessuno") || mostrato === "nessuno")) voci.push(["nessuno", "Senza progetto"]);
   const firma = JSON.stringify([voci.map((v) => [...v, quanti(v[0])]), mostrato]);
   if ($("filtro-progetti").firma === firma) return;
   $("filtro-progetti").firma = firma;
   const fuoco = $("filtro-progetti").contains(document.activeElement);
   $("filtro-progetti").replaceChildren(...voci.map(([id, nome]) => el("button", { type: "button", "aria-pressed": String(id === mostrato), class: colore(id),
-    onclick: () => { mostrato = id; disegna(); pagine.inizio(); } }, id === "tutti" ? null : el("i"), nome, el("small", {}, String(quanti(id))))));
+    onclick: () => { mostrato = id; disegna(); (id === "bacheche" ? pagineBacheche : pagine).inizio(); } },
+    id === "tutti" || id === "bacheche" ? null : el("i"), nome, id === "bacheche" ? null : el("small", {}, String(quanti(id))))));
   if (fuoco) $("filtro-progetti").querySelector("[aria-pressed=true]").focus();
 }
 
@@ -239,7 +280,7 @@ function sposta(lista) {
 export async function elimina(lista) {
   const uno = lista.length === 1;
   if (!await chiedi(uno ? `Eliminare «${titoloDi(lista[0])}»?` : `Eliminare ${testiInTutto(lista.length)}?`,
-    sessione.io.drive ? `${uno ? "Il file si cancella" : "I file si cancellano"} anche dal Drive. Hai ${RIPENSAMENTO / 1000} secondi per ripensarci, poi si può ancora recuperare dal cestino della libreria, sul Drive.`
+    sessione.io.drive ? `${uno ? "Il file si cancella" : "I file si cancellano"} anche dal Drive${lista.some((t) => t.ha_riassunto) ? ", con il riassunto" : ""}. Hai ${RIPENSAMENTO / 1000} secondi per ripensarci, poi si può ancora recuperare dal cestino della libreria, sul Drive.`
     : `${uno ? "Il testo si cancella" : "I testi si cancellano"} dal server. Hai ${RIPENSAMENTO / 1000} secondi per ripensarci, poi non si recupera più niente.`, "Elimina")) return false;
   svuotaCestino();
   cestino = { ids: lista.map((t) => t.id), timer: setTimeout(svuotaCestino, RIPENSAMENTO) };

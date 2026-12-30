@@ -10,7 +10,7 @@ from uuid import UUID
 from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool
 
-from .db import CANALE_CODA
+from .db import CANALE_AGENTE, CANALE_CODA
 
 STATI_ATTIVI = ("in_coda", "in_elaborazione")
 PRIORITA_ADMIN = 10
@@ -400,10 +400,12 @@ def segna_riga_drive(c, utente: dict, riga: dict | None, percorso: str, file_id:
                      parole: int | None, quando: dt.datetime | None) -> dict:
     """La riga di un file. None = messo a mano sul drive: niente modello, quindi non conta tra le trascrizioni."""
     if riga is None:
-        return c.execute("INSERT INTO job (proprietario_id, progetto_id, stato, lingua, modello, creato_il, "
-                         "drive_percorso, drive_id, drive_parole) VALUES (%s, %s, 'completato', '', '', %s, %s, %s, "
-                         f"%s) RETURNING {_CAMPI_DRIVE}",
-                         (utente["id"], progetto_id, quando, percorso, file_id, parole)).fetchone()
+        nuova = c.execute("INSERT INTO job (proprietario_id, progetto_id, stato, lingua, modello, creato_il, "
+                          "drive_percorso, drive_id, drive_parole) VALUES (%s, %s, 'completato', '', '', %s, %s, %s, "
+                          f"%s) RETURNING {_CAMPI_DRIVE}",
+                          (utente["id"], progetto_id, quando, percorso, file_id, parole)).fetchone()
+        da_riassumere(c, nuova["id"])
+        return nuova
     parole = riga["parole"] if parole is None else parole
     prima = (riga["drive_percorso"], riga["drive_id"], riga["progetto_id"], riga["parole"])
     if (percorso, file_id, progetto_id, parole) == prima:
@@ -416,6 +418,9 @@ def segna_riga_drive(c, utente: dict, riga: dict | None, percorso: str, file_id:
 def cartella_rinominata(c, utente: dict, prima: str, dopo: str):
     c.execute("UPDATE job SET drive_percorso = %s || substr(drive_percorso, %s) WHERE proprietario_id = %s "
               "AND starts_with(drive_percorso, %s)", (dopo, len(prima) + 1, utente["id"], f"{prima}/"))
+    c.execute("UPDATE lavorazioni l SET riassunto = %s || substr(riassunto, %s) FROM job j WHERE j.id = l.job_id "
+              "AND j.proprietario_id = %s AND starts_with(riassunto, %s)",
+              (dopo, len(prima) + 1, utente["id"], f"{prima}/"))
 
 
 def prossimo_per_drive(pool: ConnectionPool, email: str) -> dict | None:
@@ -436,7 +441,134 @@ def passa_al_drive(c, utente: dict, job: dict, percorso: str, file_id: str, paro
                       "drive_parole = %s WHERE id = %s AND testo = %s AND titolo = %s "
                       "AND progetto_id IS NOT DISTINCT FROM %s",
                       (percorso, file_id, parole, job["id"], job["testo"], job["titolo"], job["progetto_id"]))
-    return fatto.rowcount == 1
+    if fatto.rowcount != 1:
+        return False
+    da_riassumere(c, job["id"])
+    return True
+
+
+# --- riassunti e chat con Claude (agente.py) --------------------------------------
+
+def _sveglia_agente(c):
+    c.execute("SELECT pg_notify(%s, '')", (CANALE_AGENTE,))
+
+
+def da_riassumere(c, job_id: UUID):
+    c.execute("INSERT INTO lavorazioni (job_id) VALUES (%s) ON CONFLICT DO NOTHING", (job_id,))
+    _sveglia_agente(c)
+
+
+def lavorazioni_in(c, utente: dict) -> dict[UUID, dict]:
+    return {r["job_id"]: r for r in c.execute(
+        "SELECT l.job_id, l.stato, l.riassunto, l.riassunto_id FROM lavorazioni l JOIN job j ON j.id = l.job_id "
+        "WHERE j.proprietario_id = %s", (utente["id"],)).fetchall()}
+
+
+def segna_riassunto(c, job_id: UUID, percorso: str | None, file_id: str | None):
+    """Dove sta il riassunto. Con un file c'è, quindi è fatto: anche se l'ha messo lì una persona."""
+    c.execute("INSERT INTO lavorazioni (job_id, stato, riassunto, riassunto_id) VALUES (%s, 'fatto', %s, %s) "
+              "ON CONFLICT (job_id) DO UPDATE SET riassunto = EXCLUDED.riassunto, "
+              "riassunto_id = EXCLUDED.riassunto_id, "
+              "stato = CASE WHEN EXCLUDED.riassunto IS NULL THEN lavorazioni.stato ELSE 'fatto' END",
+              (job_id, percorso, file_id))
+
+
+def riprendi_lavorazioni(pool: ConnectionPool):
+    """All'avvio dell'agente: quello rimasto a metà si rifà."""
+    with pool.connection() as c, c.transaction():
+        c.execute("UPDATE lavorazioni SET stato = 'da_fare' WHERE stato = 'in_corso'")
+        c.execute("UPDATE lavorazioni SET chat = 'attesa' WHERE chat = 'in_corso'")
+
+
+_SUE = ("SELECT l.job_id FROM lavorazioni l JOIN job j ON j.id = l.job_id JOIN utenti u ON u.id = j.proprietario_id "
+        "WHERE u.email = %s AND u.attivo ")
+
+
+def prendi_riassunto(pool: ConnectionPool, email: str, al_giorno: int) -> dict | None:
+    """Il prossimo da riassumere. Chi ha aperto la chat passa davanti, e non lo ferma il limite al giorno."""
+    with pool.connection() as c:
+        return c.execute(
+            f"UPDATE lavorazioni SET stato = 'in_corso' WHERE job_id = ({_SUE} AND l.stato = 'da_fare' "
+            "AND j.drive_percorso IS NOT NULL AND (l.chat = 'attesa' OR l.riprova_dal <= now() "
+            "AND (SELECT count(*) FROM lavorazioni WHERE fatta_il > now() - interval '1 day') < %s) "
+            "ORDER BY (l.chat = 'attesa') DESC, j.creato_il LIMIT 1 FOR UPDATE OF l SKIP LOCKED) "
+            "RETURNING job_id, tentativi, chat = 'attesa' AS chiesto", (email, al_giorno)).fetchone()
+
+
+def riassunto_concluso(pool: ConnectionPool, job_id: UUID, stato: str, errore: str = ""):
+    """fatto, saltato o errore. Se non c'è un riassunto la chat che lo aspettava si ferma, e dice perché."""
+    with pool.connection() as c, c.transaction():
+        c.execute("UPDATE lavorazioni SET stato = %s, tentativi = 0, fatta_il = CASE WHEN %s = 'fatto' THEN now() "
+                  "ELSE fatta_il END WHERE job_id = %s", (stato, stato, job_id))
+        if errore:
+            c.execute("UPDATE lavorazioni SET chat = 'ferma', chat_errore = %s WHERE job_id = %s AND chat = 'attesa'",
+                      (errore, job_id))
+        _sveglia_agente(c)
+
+
+def riassunto_rimandato(pool: ConnectionPool, job_id: UUID, minuti: int, conta: bool, errore: str):
+    with pool.connection() as c:
+        c.execute("UPDATE lavorazioni SET stato = 'da_fare', tentativi = tentativi + %s, "
+                  "riprova_dal = now() + make_interval(mins => %s), "
+                  "chat_errore = CASE WHEN chat = 'attesa' THEN %s ELSE chat_errore END, chat = 'ferma' "
+                  "WHERE job_id = %s",
+                  (int(conta), minuti, errore, job_id))
+
+
+def prendi_chat(pool: ConnectionPool, email: str) -> dict | None:
+    with pool.connection() as c:
+        return c.execute(
+            f"UPDATE lavorazioni SET chat = 'in_corso' WHERE job_id = ({_SUE} AND l.chat = 'attesa' "
+            "AND l.riassunto IS NOT NULL AND l.stato NOT IN ('da_fare', 'in_corso') "
+            "LIMIT 1 FOR UPDATE OF l SKIP LOCKED) "
+            "RETURNING job_id", (email,)).fetchone()
+
+
+def chat_risposta(pool: ConnectionPool, job_id: UUID, testo: str = "", errore: str | None = None):
+    with pool.connection() as c, c.transaction():
+        fatto = c.execute("UPDATE lavorazioni SET chat = 'ferma', chat_errore = %s WHERE job_id = %s", (errore, job_id))
+        if testo and fatto.rowcount:                     # il testo può essere stato eliminato nel frattempo
+            c.execute("INSERT INTO chat_testi (job_id, chi, testo) VALUES (%s, 'claude', %s)", (job_id, testo))
+
+
+def messaggi(pool: ConnectionPool, job_id: UUID) -> list[dict]:
+    with pool.connection() as c:
+        return c.execute("SELECT id, chi, testo FROM chat_testi WHERE job_id = %s ORDER BY id", (job_id,)).fetchall()
+
+
+def chat_di(pool: ConnectionPool, utente: dict, job_id) -> dict | None:
+    """La chat la legge solo il proprietario, come il testo."""
+    uid = _uuid(job_id)
+    if uid is None:
+        return None
+    with pool.connection() as c:
+        r = c.execute("SELECT coalesce(l.stato, 'da_fare') AS stato, coalesce(l.chat, 'ferma') AS chat, l.chat_errore "
+                      "AS errore, l.riassunto_id FROM job j LEFT JOIN lavorazioni l ON l.job_id = j.id WHERE j.id = %s "
+                      "AND j.proprietario_id = %s AND j.drive_percorso IS NOT NULL", (uid, utente["id"])).fetchone()
+    return r and {**r, "messaggi": messaggi(pool, uid)}
+
+
+def chat_scrivi(pool: ConnectionPool, utente: dict, job_id, testo: str) -> bool | None:
+    """
+    Tocca a Claude: con un messaggio, o senza per cominciare o riprovare. None se il testo non è suo, False se sta già
+    rispondendo. Se il riassunto non c'è, prima si fa quello.
+    """
+    uid = _uuid(job_id)
+    if uid is None:
+        return None
+    with pool.connection() as c, c.transaction():
+        if not c.execute("SELECT 1 FROM job WHERE id = %s AND proprietario_id = %s AND drive_percorso IS NOT NULL "
+                         "FOR UPDATE", (uid, utente["id"])).fetchone():
+            return None
+        c.execute("INSERT INTO lavorazioni (job_id) VALUES (%s) ON CONFLICT DO NOTHING", (uid,))
+        if not c.execute("UPDATE lavorazioni SET chat = 'attesa', chat_errore = NULL, stato = CASE "
+                         "WHEN riassunto IS NULL AND stato <> 'in_corso' THEN 'da_fare' ELSE stato END "
+                         "WHERE job_id = %s AND chat = 'ferma'", (uid,)).rowcount:
+            return False
+        if testo:
+            c.execute("INSERT INTO chat_testi (job_id, chi, testo) VALUES (%s, 'utente', %s)", (uid, testo))
+        _sveglia_agente(c)
+    return True
 
 
 # --- job: lato worker -------------------------------------------------------

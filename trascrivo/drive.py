@@ -3,6 +3,10 @@ I testi di un utente solo (DRIVE_UTENTE) stanno su un drive Seafile, e solo lì:
 progetto, il nome del file è il titolo. La raccolta di quell'utente è l'elenco dei file, e ogni modifica si fa sul file:
 non c'è una seconda copia da tenere uguale. Nel database resta una riga senza titolo né testo, per la durata e la data.
 
+Il riassunto di un testo è un altro file, accanto a lui: «Titolo (riassunto).md». Segue la trascrizione quando
+da qui la si
+rinomina, sposta o elimina.
+
 La chiave vale per una libreria e basta, sta solo sul server e non va mai a un altro sito.
 """
 
@@ -28,6 +32,7 @@ log = logging.getLogger(__name__)
 API = "/api/v2.1/via-repo-token"
 MEMORIA_MAX = 32 * 2**20         # testi già letti, tenuti in memoria finché il file non cambia
 RISPOSTA_MAX = 16 * 2**20
+RIASSUNTO = " (riassunto).md"
 
 
 class ErroreDrive(RuntimeError):
@@ -99,9 +104,12 @@ class Drive:
 
     # --- file ---------------------------------------------------------------
 
-    def _elenco(self) -> tuple[dict[str, dict], set[str]]:
-        """I .txt della libreria, per percorso, e le cartelle. Si guarda anche dentro le cartelle, ma non più giù."""
-        file, cartelle = {}, set()
+    def _elenco(self) -> tuple[dict[str, dict], set[str], dict[str, str]]:
+        """
+        I .txt della libreria, per percorso, le cartelle e i riassunti (percorso e ID). Si guarda anche dentro le
+        cartelle, ma non più giù.
+        """
+        file, cartelle, riassunti = {}, set(), {}
         for v in _api(self.cfg, "GET", "dir", path="/", recursive="1")["dirent_list"]:
             sopra = v["parent_dir"].strip("/")
             if "/" in sopra:
@@ -109,11 +117,15 @@ class Drive:
             if v["type"] == "dir":
                 if not sopra:
                     cartelle.add(v["name"])
-            elif v["name"].lower().endswith(".txt") and v["size"] <= formati.TESTO_MAX:
+            elif v["size"] > formati.TESTO_MAX:
+                continue
+            elif v["name"].endswith(RIASSUNTO):
+                riassunti[f"{sopra}/{v['name']}".lstrip("/")] = v["id"]
+            elif v["name"].lower().endswith(".txt"):
                 file[f"{sopra}/{v['name']}".lstrip("/")] = {
                     "id": v["id"], "cartella": sopra, "titolo": v["name"][:-4], "dimensione": v["size"],
                     "quando": dt.datetime.fromisoformat(v["mtime"])}
-        return file, cartelle
+        return file, cartelle, riassunti
 
     def _leggi(self, percorso: str, file_id: str) -> str:
         """Il contenuto: `file_id` cambia con lui, quindi quello già letto non può essere vecchio."""
@@ -167,7 +179,7 @@ class Drive:
         Le righe del database seguono i file, mai il contrario: chi ha cambiato nome o cartella si ritrova dal
         contenuto, chi non c'è più sparisce, chi è stato aggiunto dal drive entra nella raccolta.
         """
-        file, cartelle = self._elenco()
+        file, cartelle, riassunti = self._elenco()
         progetti = {}
         for p in repo.progetti_in(c, utente):
             progetti.setdefault(formati.nome_file(p["nome"], "Progetto"), p["id"])
@@ -195,7 +207,24 @@ class Drive:
             r = repo.segna_riga_drive(c, utente, r, p, f["id"], progetti.get(cartella),
                                       parole.get((p, f["id"])), f["quando"])
             righe.append({**r, "titolo": f["titolo"], "dimensione": f["dimensione"], "cartella": cartella})
+        self._allinea_riassunti(c, utente, righe, riassunti)
         return sorted(righe, key=lambda r: r["creato_il"], reverse=True), cartelle
+
+    @staticmethod
+    def _allinea_riassunti(c, utente: dict, righe: list[dict], riassunti: dict[str, str]):
+        """Ogni riassunto si ritrova da dov'era, dal contenuto se dal drive l'hanno spostato, o dal nome del testo."""
+        lavori = repo.lavorazioni_in(c, utente)
+        per_id = {i: p for p, i in riassunti.items()}
+        for r in righe:
+            lavoro = lavori.get(r["id"]) or {"stato": None, "riassunto": None, "riassunto_id": None}
+            prima = (lavoro["riassunto"], lavoro["riassunto_id"])
+            accanto = f"{r['cartella']}/{r['titolo']}{RIASSUNTO}".lstrip("/")
+            dove = next((p for p in (prima[0], per_id.get(prima[1]), accanto) if p in riassunti), None)
+            adesso = (dove, riassunti.get(dove))
+            if adesso != prima:
+                repo.segna_riassunto(c, r["id"], *adesso)
+            r["riassunto"], r["riassunto_id"] = adesso
+            r["lavorazione"] = "fatto" if dove else lavoro["stato"]
 
     def _scelte(self, c, utente: dict, ids: list) -> tuple[list[dict], set[str]]:
         voluti = set(map(str, ids))
@@ -203,10 +232,12 @@ class Drive:
         return [r for r in righe if str(r["id"]) in voluti], cartelle
 
     def testi(self, utente: dict) -> list[dict]:
-        campi = ("id", "titolo", "progetto_id", "creato_il", "durata_s", "lingua", "parole", "dimensione")
+        campi = ("id", "titolo", "progetto_id", "creato_il", "durata_s", "lingua", "parole", "dimensione",
+                 "lavorazione")
         with self._da_solo() as c:
             righe, _ = self._allinea(c, utente)
-        return [{**{k: r[k] for k in campi}, "testo_scade_il": None, "sul_drive": True} for r in righe]
+        return [{**{k: r[k] for k in campi}, "ha_riassunto": bool(r["riassunto"]), "testo_scade_il": None,
+                 "sul_drive": True} for r in righe]
 
     def con_testo(self, utente: dict, ids: list | None = None) -> list[dict]:
         """Come repo.job_con_testo, per più testi. None = tutti."""
@@ -248,6 +279,11 @@ class Drive:
                              path=f"/{r['drive_percorso']}")
                 nome = fatto["obj_name"][:-4]
                 self._spostato(c, utente, r, r["cartella"], fatto["obj_name"], r["progetto_id"])
+                if r["riassunto"]:
+                    fatto = _api(self.cfg, "POST", "file", {"operation": "rename", "newname": f"{nome}{RIASSUNTO}"},
+                                 path=f"/{r['riassunto']}")
+                    dove = r["riassunto"].rpartition("/")[0]
+                    repo.segna_riassunto(c, r["id"], f"{dove}/{fatto['obj_name']}".lstrip("/"), r["riassunto_id"])
         return {"id": r["id"], "titolo": nome}
 
     def _spostato(self, c, utente: dict, r: dict, cartella: str, nome: str, progetto_id: int | None):
@@ -261,6 +297,10 @@ class Drive:
                 fatto = _api(self.cfg, "POST", "file", {"operation": "move", "dst_dir": f"/{cartella}"},
                              path=f"/{r['drive_percorso']}")
                 self._spostato(c, utente, r, cartella, fatto["obj_name"], progetto_id)
+            if r["riassunto"] and r["riassunto"].rpartition("/")[0] != cartella:
+                fatto = _api(self.cfg, "POST", "file", {"operation": "move", "dst_dir": f"/{cartella}"},
+                             path=f"/{r['riassunto']}")
+                repo.segna_riassunto(c, r["id"], f"{cartella}/{fatto['obj_name']}".lstrip("/"), r["riassunto_id"])
 
     def sposta(self, utente: dict, ids: list, progetto_id: int | None) -> list[dict]:
         with self._da_solo() as c:
@@ -278,8 +318,43 @@ class Drive:
             righe, _ = self._scelte(c, utente, ids)
             for r in righe:
                 self._togli(r["drive_percorso"])
+                if r["riassunto"]:
+                    self._togli(r["riassunto"])
                 repo.togli_riga_drive(c, r["id"])
         return [{"id": r["id"]} for r in righe]
+
+    # --- riassunti: un file accanto alla trascrizione ----------------------------
+
+    def con_riassunto(self, utente: dict, job_id) -> dict | None:
+        """La riga di un testo con il suo riassunto, «» se non c'è. None se non c'è il testo."""
+        with self._da_solo() as c:
+            righe, _ = self._scelte(c, utente, [job_id])
+        if not righe:
+            return None
+        r = righe[0]
+        return {**r, "testo_riassunto": self._leggi(r["riassunto"], r["riassunto_id"]) if r["riassunto"] else ""}
+
+    def scrivi_riassunto(self, utente: dict, job_id, testo: str, da_id: str | None) -> bool:
+        """`da_id`: il riassunto da cui si è partiti. False se nel frattempo è cambiato, o il testo non c'è più."""
+        with self._da_solo() as c:
+            righe, _ = self._scelte(c, utente, [job_id])
+            if not righe or righe[0]["riassunto_id"] != da_id:
+                return False
+            r = righe[0]
+            percorso = r["riassunto"] or f"{r['cartella']}/{r['titolo']}{RIASSUNTO}".lstrip("/")
+            cartella, _, nome = percorso.rpartition("/")
+            repo.segna_riassunto(c, r["id"], *self._scrivi(cartella, nome, testo, bool(r["riassunto"])))
+        return True
+
+    def metti_in_ordine(self, utente: dict, job_id, titolo: str, argomento: str):
+        """Il nome e la cartella scelti dall'agente. Vuoto = resta com'è."""
+        if titolo:
+            self.rinomina(utente, job_id, titolo)
+        if argomento:
+            with self.pool.connection() as c:
+                nomi = {p["nome"].casefold(): p["id"] for p in repo.progetti_in(c, utente)}
+                progetto = nomi.get(argomento.casefold()) or repo.progetto_in(c, utente, argomento)
+            self.sposta(utente, [job_id], progetto)
 
     # --- progetti: sono le cartelle -------------------------------------------
 

@@ -1,6 +1,6 @@
 // I progetti della raccolta, ognuno con il suo colore e il suo glossario. Come nel server e nel programma per PC.
 
-import { $, api, chiedi, el, messaggio } from "./comune.js";
+import { $, api, chiedi, el, messaggio, sessione } from "./comune.js";
 
 export let progetti = [];
 
@@ -14,7 +14,9 @@ export function colore(id) {
 
 // le voci di una <select> con la stessa scelta di prima, se c'è ancora
 export function riempi(select, scelta = select.value) {
-  select.replaceChildren(el("option", { value: "" }, "Nessuno"), ...progetti.map((c) => el("option", { value: c.id }, c.nome)));
+  // senza sceglierlo, l'argomento e la sua cartella li trova Claude insieme al riassunto
+  const vuota = select.id === "progetto" && sessione.io?.agente ? "Automatico" : "Nessuno";
+  select.replaceChildren(el("option", { value: "" }, vuota), ...progetti.map((c) => el("option", { value: c.id }, c.nome)));
   select.closest("label").hidden = !progetti.length;        // finché non ce n'è uno non c'è niente da scegliere
   select.value = progetti.some((c) => String(c.id) === String(scelta)) ? scelta : "";
 }

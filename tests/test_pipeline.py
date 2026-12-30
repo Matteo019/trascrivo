@@ -1,3 +1,4 @@
+import re
 import struct
 from types import SimpleNamespace
 
@@ -28,14 +29,17 @@ def test_formatta_paragrafi():
 
 
 def test_nessuna_dipendenza_esterna():
-    """Né codice né dipendenze verso servizi esterni di trascrizione o AI."""
+    """Né codice né dipendenze verso servizi esterni di trascrizione o AI. Claude solo dall'agente, per chi usa il drive."""
     from pathlib import Path
     radice = Path(__file__).resolve().parent.parent
     vietati = ("groq", "openai", "anthropic", "nvidia", "gemini", "mistral", "deepseek", "openrouter",
                "wikipedia", "speaches")
     requisiti = (radice / "requirements.txt").read_text().lower()
     codice = "\n".join(p.read_text(encoding="utf-8").lower()
-                       for d in ("trascrivo", "web") for p in (radice / d).rglob("*") if p.suffix in (".py", ".js", ".html"))
+                       for d in ("trascrivo", "web") for p in (radice / d).rglob("*")
+                       if p.suffix in (".py", ".js", ".html") and p.name != "claude.py")
+    chi_lo_usa = [p.name for p in (radice / "trascrivo").glob("*.py") if re.search(r"import .*\bclaude\b", p.read_text("utf-8"))]
+    assert chi_lo_usa == ["agente.py"]
     for nome in vietati:
         assert nome not in requisiti, nome
         assert nome not in codice, nome

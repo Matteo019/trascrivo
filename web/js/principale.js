@@ -64,10 +64,10 @@ async function vai() {
     chiudiLettura();
   }
   percorso = location.hash;
-  const testo = new URLSearchParams(percorso.slice(1)).get("testo");
+  const parti = new URLSearchParams(percorso.slice(1)), testo = parti.get("testo");
   if (testo) {
     mostra("vista-lettura");
-    apriLettura(testo, cercate(testo));
+    apriLettura(testo, cercate(testo), parti.get("vista") ?? "testo");
     return;
   }
   let nuova = PERCORSI[percorso] ?? "vista-registra";

@@ -5,7 +5,8 @@ si caricano uno o più file audio (o si registra dal microfono del browser), i f
 worker li trascrive **in locale** con Whisper e i testi finiti entrano in una raccolta personale: lì si
 leggono, si correggono, si ordinano in progetti e si scaricano.
 
-**Audio e testo non vanno mai a servizi di trascrizione o di AI di terzi.** L'audio viene cancellato appena
+**Audio e testo non vanno mai a servizi di trascrizione o di AI di terzi**, con una sola eccezione facoltativa e spenta
+di base: i [riassunti con Claude](#uso), solo per i testi dell'utente del drive. L'audio viene cancellato appena
 la trascrizione è finita; il testo dopo un numero di giorni configurabile (7 di default), a meno che non lo
 si conservi, o subito, con un pulsante.
 
@@ -20,7 +21,7 @@ Questo repository è una copia separata dell'app desktop `trascrizione`, che res
 | Dove gira | PC Windows, dashboard locale | Server Linux, Docker, dal browser ovunque |
 | Trascrizione | in tempo reale (microfono, audio del PC) | in differita: file caricati o registrati dal browser |
 | Motore | Groq, OpenAI, server locale o Whisper sul PC | **solo Whisper locale** (faster-whisper, int8, CPU) |
-| Riassunti, chat, Wikipedia | sì, con provider AI esterni | **no** |
+| Riassunti e chat | sì, con provider AI esterni | **no**; facoltativi per il solo utente del drive, con Claude |
 | Utenti | uno | più utenti su invito, ruoli `admin` e `user` |
 | Dati | file in `progetti/` | PostgreSQL (testo compreso); audio solo temporaneo |
 
@@ -129,6 +130,13 @@ che userà davvero il worker aggiungi `--secondi 300`: è la durata di un blocco
   database. Ogni testo è un `.txt`, la cartella è il progetto, il nome del file è il titolo: la raccolta apre quei file,
   e una modifica fatta da una parte si vede dall'altra. Lì non scadono; eliminandoli vanno nel cestino della libreria.
   Una trascrizione passa dal database solo finché il drive non l'ha ricevuta.
+- **Riassunti con Claude** (facoltativo, `AGENTE=1`, solo per l'utente del drive): un container a parte usa Claude Code con
+  l'abbonamento di quell'utente. Ogni testo nuovo si riassume da solo: se non ha un progetto finisce in quello del suo
+  argomento, e il riassunto è un file accanto, `Titolo (riassunto).md`, che lo segue quando cambia nome o cartella. Il
+  tasto *Claude Code* apre una chat: Claude chiede quello che non ha capito e con le risposte corregge il riassunto. Nella
+  raccolta le *Bacheche* mostrano trascrizioni e riassunti divisi per argomento. Il testo va ad Anthropic. Gli altri
+  utenti non hanno né il tasto né i riassunti. L'accesso (`claude setup-token`) sta in un file suo, `CLAUDE_ENV_FILE`:
+  web e worker non lo leggono.
 - **Schermate**: ogni sezione sta intera nello schermo; elenchi e testi si sfogliano a pagine con i tasti, o con
   le frecce della tastiera.
 - **Admin** (sezione *Admin*): per ogni utente vede file, ore di audio, spazio e ultimo uso; crea link di invito
@@ -185,6 +193,7 @@ inviti, permessi admin, intestazioni.
 
 | | Stato |
 |---|---|
+| Riassunti automatici e chat con Claude per l'utente del drive | ✅ fatto, spenti di base |
 | Rimozione di riassunti, chat, Wikipedia, provider cloud, tempo reale, audio di sistema | ✅ fatto |
 | PostgreSQL: utenti, progetti, job, testi, checkpoint | ✅ fatto |
 | Coda con priorità admin, un worker, ripresa dopo un riavvio | ✅ fatto |

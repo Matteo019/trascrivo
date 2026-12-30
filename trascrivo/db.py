@@ -11,6 +11,7 @@ log = logging.getLogger(__name__)
 
 CARTELLA_MIGRAZIONI = Path(__file__).parent / "migrazioni"
 CANALE_CODA = "coda_job"
+CANALE_AGENTE = "agente"
 _LOCK_MIGRAZIONI = 727201   # advisory lock: web e worker possono partire insieme
 
 

@@ -6,6 +6,8 @@ import { riempi } from "./progetti.js";
 import { annulla } from "./coda.js";
 import { creaOnde } from "./onde.js";
 import { creaBarra } from "./pagine.js";
+import { apriChat, chatAperta, chiudiChat } from "./chat.js";
+import { inNodi } from "./markdown.js";
 import { aggiornaRaccolta, conserva, elimina, mettiIn } from "./raccolta.js";
 import { apriScarica } from "./scarica.js";
 
@@ -14,12 +16,14 @@ let job = null;                // metadati del testo aperto
 let righe = [];                // [{inizio, testo, capoverso}], una per segmento
 let versione = "";             // del testo aperto: se cambia altrove, il server non lascia sovrascriverlo
 let correggendo = false;
+let vede = "testo";            // oppure "riassunto"
+let riassunto = null;          // { stato, versione, testo }
 let apertura = 0, timer = 0;
 
 // --- apertura ------------------------------------------------------------------------------
 
 // `cercate`: parole da ritrovare evidenziate, se si arriva da una ricerca nella raccolta
-export async function apriLettura(id, cercate = "") {
+export async function apriLettura(id, cercate = "", cosa = "testo") {
   chiudiLettura();
   const questa = apertura;
   $("nota-testo").textContent = "Carico il testo…";
@@ -35,10 +39,49 @@ export async function apriLettura(id, cercate = "") {
   job = metadati;
   prendi(contenuto);
   scriviTestata();
+  if (cosa === "riassunto" && conRiassunto()) { await guarda(cosa); return; }
   scriviTesto();
   if (cercate) { $("trova").value = cercate; cercaNelTesto(); }
   if (attivo(job)) timer = setTimeout(segui, 2000);
 }
+
+// --- riassunto ------------------------------------------------------------------------------
+
+const conRiassunto = () => sessione.io?.agente && job?.stato === "completato" && job.sul_drive;
+const IN_ARRIVO = ["da_fare", "in_corso"];
+const SENZA = { da_fare: "Il riassunto arriva da solo tra poco.", in_corso: "Claude sta scrivendo il riassunto…",
+  saltato: "Testo troppo corto per il riassunto automatico. Se lo vuoi lo stesso, premi Claude Code.",
+  errore: "Il riassunto non è riuscito. Premi Claude Code per riprovare." };
+
+async function guarda(cosa) {
+  const questa = apertura;
+  clearTimeout(timer);
+  if (cosa === "riassunto") {
+    try { riassunto = await api("GET", `/api/job/${job.id}/riassunto`); } catch (e) { if (questa === apertura) messaggio(e.message); return; }
+    if (questa !== apertura || correggendo) return;
+    if (!riassunto.testo && IN_ARRIVO.includes(riassunto.stato)) timer = setTimeout(() => { if (vede === "riassunto") guarda(cosa); }, 5000);
+  }
+  if (vede !== cosa) pagina = 0;
+  vede = cosa;
+  scriviTestata();
+  scriviTesto();
+  cercaNelTesto();
+}
+for (const b of $("vede").children) b.addEventListener("click", () => {
+  if (chatAperta() && !$("pagina").offsetParent) chiudiChat();        // sul telefono la chat copre il testo
+  guarda(b.dataset.vede);
+});
+
+$("claude").addEventListener("click", () => {
+  if (chatAperta()) chiudiChat();
+  else {
+    // quando Claude riscrive il riassunto lo si vede subito
+    apriChat(job.id, () => { guarda("riassunto"); aggiornaRaccolta(); });
+    if (vede !== "riassunto") guarda("riassunto");
+  }
+  scriviTestata();
+});
+$("chiudi-chat").addEventListener("click", () => { chiudiChat(); scriviTestata(); $("claude").focus({ preventScroll: true }); });
 
 function prendi(contenuto) {
   righe = contenuto.righe ?? [];
@@ -51,6 +94,9 @@ export function chiudiLettura() {
   job = null;
   prendi({});
   correggendo = false;
+  vede = "testo";
+  riassunto = null;
+  chiudiChat();
   for (const n of ["titolo", "dettagli", "nota-testo"]) $(n).textContent = "";
   $("testo").replaceChildren();
   $("custodia").close();
@@ -69,6 +115,12 @@ function scriviTestata() {
   $("azioni-correzione").hidden = !correggendo;
   $("azioni-diretta").hidden = !inCorso;
   $("form-trova").hidden = job === null || correggendo;
+  $("vede").hidden = !conRiassunto() || correggendo;
+  for (const b of $("vede").children) b.setAttribute("aria-pressed", String(b.dataset.vede === vede));
+  $("claude").hidden = !conRiassunto();
+  $("claude").setAttribute("aria-pressed", String(chatAperta()));
+  $("correggi").hidden = vede === "riassunto";
+  $("copia").hidden = $("scarica").hidden = vede === "riassunto" && !riassunto?.testo;
   $("indietro").href = inCorso ? "#corso" : "#raccolta";
   $("titolo").parentElement.hidden = job === null;
   $("onde-lettura").hidden = job?.stato !== "in_elaborazione";
@@ -79,6 +131,7 @@ function scriviTestata() {
     fatto && (job.testo_scade_il ? giorniRimasti(job.testo_scade_il).testo : job.sul_drive ? "sul Drive" : "conservato"), fatto && parole(testoIntero().match(/\S+/g)?.length ?? 0)].filter(Boolean).join(" · ");
   $("nota-testo").textContent = job.stato === "in_coda" ? "In coda. Il testo compare qui mentre viene scritto."
     : inCorso ? `In ascolto: ${percento(job)}% di ${minuti(job.durata_s)}. Il testo compare qui man mano.`
+    : vede === "riassunto" ? (riassunto.testo ? "" : SENZA[riassunto.stato] ?? "Non c'è ancora un riassunto. Premi Claude Code per farlo.")
     : job.stato === "errore" ? job.errore : job.stato === "annullato" ? "Trascrizione annullata."
     : righe.length ? "" : "Whisper non ha sentito nessuna voce in questo audio.";
   if (fatto) scriviCustodia();
@@ -100,8 +153,9 @@ function scriviCustodia() {
 
 function scriviTesto() {
   $("testo").classList.toggle("correzione", correggendo);
-  $("testo").replaceChildren();
-  aggiungiRighe(0);
+  $("testo").classList.toggle("riassunto", vede === "riassunto");
+  $("testo").replaceChildren(...(vede === "riassunto" ? inNodi(riassunto.testo) : []));
+  if (vede === "testo") aggiungiRighe(0);
   sfoglia();
 }
 
@@ -198,15 +252,18 @@ async function segui() {
   timer = setTimeout(segui, meta && !alLavoro ? 300 : 3000);       // finito proprio tra una richiesta e l'altra: si richiede subito
 }
 
-const testoIntero = () => righe.reduce((t, r, i) => t + (i ? (r.capoverso ? "\n\n" : " ") : "") + r.testo, "");
+const testoIntero = () => vede === "riassunto" ? riassunto.testo : righe.reduce((t, r, i) => t + (i ? (r.capoverso ? "\n\n" : " ") : "") + r.testo, "");
 
 $("copia").addEventListener("click", async () => {
   try {
     await navigator.clipboard.writeText(testoIntero());
-    messaggio("Testo copiato, senza i tempi.");
+    messaggio(vede === "riassunto" ? "Riassunto copiato." : "Testo copiato, senza i tempi.");
   } catch { messaggio("Il browser non permette di copiare: usa Scarica."); }
 });
-$("scarica").addEventListener("click", () => apriScarica(job));
+$("scarica").addEventListener("click", () => {
+  if (vede === "testo") apriScarica(job);
+  else el("a", { href: `/api/job/${job.id}/riassunto?scarica=true`, download: "" }).click();
+});
 
 // --- ricerca nel testo -------------------------------------------------------------------------
 

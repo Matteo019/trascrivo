@@ -16,7 +16,9 @@ x-registri: &registri
 
 services:
   web:
-    build: .
+    build:
+      context: .
+      target: servizio
     image: trascrivo:latest
     container_name: trascrivo-web
     restart: unless-stopped
@@ -55,6 +57,43 @@ services:
     mem_limit: ${WORKER_RAM:-4g}
     cpus: ${WORKER_CPU:-3}
     stop_grace_period: 10s
+    networks: [interna]
+
+  # riassunti e chat con Claude, per l'utente del drive. Parte solo con COMPOSE_PROFILES=agente nel .env.
+  # L'accesso a Claude (CLAUDE_CODE_OAUTH_TOKEN) sta in un file suo: web e worker non lo vedono.
+  agente:
+    profiles: [agente]
+    build:
+      context: .
+      target: agente
+    image: trascrivo-agente:latest
+    container_name: trascrivo-agente
+    restart: unless-stopped
+    init: true
+    logging: *registri
+    env_file:
+      - ${ENV_FILE:-.env}
+      - path: ${CLAUDE_ENV_FILE:-.env.claude}
+        required: false
+    environment:
+      DATABASE_URL: postgresql://trascrivo:${POSTGRES_PASSWORD}@db:5432/trascrivo
+      HOME: /home/agente
+      CARTELLA_DATI: /tmp/dati
+    depends_on:
+      db:
+        condition: service_healthy
+      web:
+        condition: service_started
+    healthcheck:
+      disable: true
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /home/agente:size=64m,uid=10001,mode=700
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    cpus: 1
     networks: [interna]
 
   db:

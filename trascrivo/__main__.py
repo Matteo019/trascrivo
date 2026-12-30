@@ -2,6 +2,7 @@
 Comandi:
   python -m trascrivo web            API e pagine (uvicorn, porta 8000)
   python -m trascrivo worker         coda delle trascrizioni (un job alla volta)
+  python -m trascrivo agente         riassunti e chat con Claude, per l'utente del drive (con AGENTE=1)
   python -m trascrivo migra          applica le migrazioni del database
   python -m trascrivo prova-drive    controlla la chiave del drive e dice il nome della libreria
   python -m trascrivo crea-admin EMAIL   crea un amministratore (la password si chiede a terminale)
@@ -26,7 +27,7 @@ def _log():
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) < 2 or argv[1] not in ("web", "worker", "migra", "prova-drive", "crea-admin"):
+    if len(argv) < 2 or argv[1] not in ("web", "worker", "agente", "migra", "prova-drive", "crea-admin"):
         print(__doc__)
         return 2
     _log()
@@ -65,6 +66,14 @@ def main(argv: list[str]) -> int:
     if comando == "worker":
         from . import worker
         worker.main(cfg, db.crea_pool(cfg.database_url, 2))
+        return 0
+
+    if comando == "agente":
+        from . import agente
+        if not (cfg.agente and cfg.drive_chiave):
+            print("L'agente lavora con AGENTE=1 e con il drive impostato (DRIVE_*).", file=sys.stderr)
+            return 1
+        agente.main(cfg, db.crea_pool(cfg.database_url, 4))
         return 0
 
     import uvicorn
