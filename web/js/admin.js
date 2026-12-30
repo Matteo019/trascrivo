@@ -81,7 +81,7 @@ function rigaCoda(j) {
 
 function rigaInvito(i) {
   return el("li", {}, el("div", { class: "corpo" }, el("p", { class: "titolo" }, i.email),
-    el("p", { class: "dettagli" }, `${i.lavoro ? "account lavoro, " : ""}in attesa, scade ${giorno(i.scade_il)}`)),
+    el("p", { class: "dettagli" }, `${i.lavoro ? "modalità privata, " : ""}in attesa, scade ${giorno(i.scade_il)}`)),
   el("div", { class: "azioni" }, bottone("Revoca", () => azione("DELETE", `/api/admin/inviti/${i.id}`, undefined,
     `Revocare l'invito per ${i.email}?`, "Il link smette subito di funzionare.", "Revoca"))));
 }
@@ -92,7 +92,7 @@ function rigaUtente(u) {
   const stesso = u.email === sessione.io.email;
   return el("li", { class: u.attivo ? "stato-in_elaborazione" : null },
     el("div", { class: "corpo" }, el("p", { class: "titolo" }, u.nome || u.email),
-      el("p", { class: "dettagli" }, el("b", {}, !u.attivo ? "disattivato" : u.ruolo === "admin" ? "amministratore" : u.lavoro ? "lavoro" : "utente"), u.nome ? PUNTO : null, u.nome ? u.email : null, PUNTO,
+      el("p", { class: "dettagli" }, el("b", {}, !u.attivo ? "disattivato" : u.ruolo === "admin" ? "amministratore" : u.lavoro ? "modalità privata" : "utente"), u.nome ? PUNTO : null, u.nome ? u.email : null, PUNTO,
         u.ultimo_uso ? `ultimo uso ${data(u.ultimo_uso)}` : "mai entrato"),
       el("p", { class: "dettagli" }, "30 giorni: ", el("b", {}, `${quanti(u.file_mese)}, ${durata(u.secondi_mese)}`), PUNTO, `in tutto: ${quanti(u.file_totali)}, ${durata(u.secondi_totali)}`,
         el("span", { class: "solo-largo" }, PUNTO, `oggi: ${u.job_oggi}`, PUNTO, `testi salvati: ${u.testi}, ${peso(u.spazio)}`))),

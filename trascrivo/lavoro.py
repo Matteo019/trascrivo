@@ -1,6 +1,6 @@
 """
-Gli account «lavoro», per dati che non devono restare: testo, riassunto e chat si cancellano dopo un giorno. Una
-trascrizione alla volta, Claude solo se lo si chiede e un solo giro di domande per testo.
+Gli account «lavoro», nella pagina «Modalità privata», per dati che non devono restare: testo, riassunto e chat si
+cancellano dopo un giorno. Una trascrizione alla volta, Claude solo se lo si chiede e un solo giro di domande per testo.
 """
 
 import hashlib
