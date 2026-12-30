@@ -29,7 +29,7 @@ def analizza(percorso: Path) -> float:
         raise AudioNonValido("Il file non è un audio leggibile.") from None
     formato = info.get("format", {})
     if formato.get("format_name") not in FORMATI_AMMESSI:
-        raise AudioNonValido("Formato non supportato: usa opus/ogg, mp3, wav, m4a o webm.")
+        raise AudioNonValido("Formato non supportato. Formati ammessi: opus/ogg, mp3, wav, m4a e webm.")
     if not any(s.get("codec_type") == "audio" for s in info.get("streams", [])):
         raise AudioNonValido("Il file non contiene audio.")
     try:

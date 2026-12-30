@@ -23,7 +23,7 @@ export function accoda(file, titolo) {
     progetto: Number($("progetto").value) || null, lingua: document.querySelector("[name=lingua]:checked").value };
   const massimo = sessione.io?.limiti.max_mb;     // a sessione scaduta controlla il server
   if (!v.registrazione && !file.type.startsWith("audio/") && !AUDIO.test(file.name)) {
-    rifiuta(v, "Non è un audio. Vanno bene opus, ogg, mp3, wav, m4a e webm.");
+    rifiuta(v, "Formato non ammesso. Formati supportati: opus, ogg, mp3, wav, m4a e webm.");
   } else if (file.size > massimo * 2 ** 20) {
     rifiuta(v, `Supera ${massimo} MB.`);
   }
@@ -131,8 +131,8 @@ function disegna(v) {
   }
   v.barra.style.width = `${100 * (v.quota || 0)}%`;
   v.barra.parentElement.hidden = v.stato === "errore";
-  const testo = { attesa: "in attesa di partire", errore: v.errore,
-    invio: v.quota < 1 ? `carico, ${Math.floor(100 * v.quota)}%` : "caricato, controllo l'audio…" }[v.stato];
+  const testo = { attesa: "in attesa di caricamento", errore: v.errore,
+    invio: v.quota < 1 ? `caricamento, ${Math.floor(100 * v.quota)}%` : "verifica del file audio in corso…" }[v.stato];
   if (v.dettagli.textContent !== testo) v.dettagli.textContent = testo;
   v.dettagli.classList.toggle("urgente", v.stato === "errore");
   if (v.disegnato === v.stato) return;
@@ -212,14 +212,14 @@ function formatoRegistrazione() {
 }
 
 const ERRORI_MICROFONO = {
-  NotAllowedError: "Microfono non consentito: attivalo nelle impostazioni del browser per questo sito.",
-  NotFoundError: "Nessun microfono trovato.",
-  NotReadableError: "Il microfono è occupato da un altro programma.",
+  NotAllowedError: "Accesso al microfono non consentito: abilitarlo nelle impostazioni del browser.",
+  NotFoundError: "Nessun microfono rilevato.",
+  NotReadableError: "Il microfono è in uso da un'altra applicazione.",
 };
 
 async function registra() {
   if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
-    $("stato-registra").textContent = "Questo browser non permette di registrare dal microfono.";
+    $("stato-registra").textContent = "Il browser in uso non supporta la registrazione dal microfono.";
     return;
   }
   let flusso;
@@ -259,7 +259,7 @@ async function registra() {
   tieniAcceso();
   tasti();
   segna(0);
-  $("stato-registra").textContent = "Sto registrando.";
+  $("stato-registra").textContent = "Registrazione in corso.";
   requestAnimationFrame(misura);
 }
 
@@ -269,11 +269,11 @@ function batti() {
   const secondi = trascorsi(), limite = registrazione.minuti * 60;
   segna(secondi);
   if (secondi >= limite) {
-    messaggio(`Registrazione fermata: ${registrazione.minuti} minuti sono il massimo per un file.`);
+    messaggio(`Registrazione terminata: raggiunta la durata massima di ${registrazione.minuti} minuti.`);
     registrazione.registratore.stop();
   } else if (registrazione.da) {
     const muto = performance.now() - registrazione.muto > 8000;
-    $("stato-registra").textContent = muto ? "Non sento niente: controlla il microfono." : "Sto registrando.";
+    $("stato-registra").textContent = muto ? "Nessun segnale audio rilevato: verificare il microfono." : "Registrazione in corso.";
   }
 }
 
@@ -302,7 +302,7 @@ function pausa() {
   } else {
     r.registratore.resume();
     r.da = r.muto = performance.now();
-    $("stato-registra").textContent = "Sto registrando.";
+    $("stato-registra").textContent = "Registrazione in corso.";
   }
   tasti();
 }

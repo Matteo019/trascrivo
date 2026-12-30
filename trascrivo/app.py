@@ -29,7 +29,7 @@ CARTELLA_WEB = Path(__file__).resolve().parent.parent / "web"
 METODI_SICURI = {"GET", "HEAD", "OPTIONS"}
 NON_TROVATO = "Non trovato."
 SENZA_PROGETTO = "Progetto non trovato."
-DOPPIONE = "Hai già un progetto con questo nome."
+DOPPIONE = "Esiste già un progetto con questo nome."
 # rate limiting dei tentativi falliti (accesso e cambio password)
 FINESTRA_MINUTI = 15
 MAX_PER_EMAIL = 5
@@ -41,10 +41,10 @@ TOLLERANZA_S = 30              # una registrazione si ferma da sola al limite, m
 # niente script, stili o risorse esterne né inline: tutto dal servizio stesso
 CARICAMENTI_MAX = 10             # file mandati a pezzi e lasciati a metà, per utente
 MESSAGGIO_MAX = 4000             # caratteri di un messaggio a Claude
-DA_ACCETTARE = "Prima leggi e accetta Privacy e termini: ricarica la pagina."
+DA_ACCETTARE = "È necessario accettare l'informativa privacy e i termini d'uso: ricaricare la pagina."
 SENZA_TERMINI = {"/api/io", "/api/termini"}      # quello che può fare chi non li ha ancora accettati
-CORRETTO_ALTROVE = ("Questo testo è stato corretto anche da un'altra parte. Copia le tue correzioni, "
-                    "poi ricarica la pagina.")
+CORRETTO_ALTROVE = ("Il testo è stato modificato anche da un altro dispositivo. Copiare le modifiche, "
+                    "quindi ricaricare la pagina.")
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; "
        "media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
 
@@ -101,7 +101,7 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
             raise HTTPException(401, "Accesso richiesto.")
         if request.method not in METODI_SICURI and not sicurezza.stesso_token(
                 request.headers.get("x-csrf", ""), utente["csrf"]):
-            raise HTTPException(403, "Richiesta non valida (CSRF): ricarica la pagina.")
+            raise HTTPException(403, "Richiesta non valida (CSRF): ricaricare la pagina.")
         if termini.da_accettare(utente) and request.url.path not in SENZA_TERMINI:
             raise HTTPException(403, DA_ACCETTARE)
         return utente
@@ -138,7 +138,7 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
         if (repo.tentativi_recenti(pool, chiave_email, FINESTRA_MINUTI) >= MAX_PER_EMAIL
                 or repo.tentativi_recenti(pool, chiave_ip, FINESTRA_MINUTI) >= MAX_PER_IP):
             log.warning("accesso non riuscito da %s (bloccato, troppi tentativi)", ip_cliente(request))
-            raise HTTPException(429, f"Troppi tentativi: riprova tra {FINESTRA_MINUTI} minuti.")
+            raise HTTPException(429, f"Numero massimo di tentativi raggiunto. Riprovare tra {FINESTRA_MINUTI} minuti.")
         return chiave_ip, chiave_email
 
     def apri_sessione(response: Response, utente_id: int):
@@ -159,7 +159,8 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
         stato = orari.stato(cfg.accessi_chiusi)
         if not stato["aperti"]:
             log.warning("accesso di notte rifiutato da %s", ip_cliente(request))
-            raise HTTPException(403, f"Di notte gli accessi sono chiusi. Riaprono alle {stato['riapre']}.")
+            raise HTTPException(403, "Accesso non disponibile in questa fascia oraria. "
+                                     f"Riapertura alle {stato['riapre']}.")
 
     @app.get("/api/accessi")
     def accessi():
@@ -207,8 +208,8 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
     def accettati(dati: dict) -> str:
         """La versione che la persona aveva davanti: se intanto è cambiata, deve leggere quella nuova."""
         if dati.get("termini") != termini.VERSIONE:
-            raise HTTPException(400, "Per continuare devi accettare Privacy e termini. "
-                                     "Se l'hai già fatto, ricarica la pagina: sono cambiati.")
+            raise HTTPException(400, "Per proseguire è necessario accettare l'informativa privacy e i termini d'uso. "
+                                     "Se già accettati, ricaricare la pagina: i documenti sono stati aggiornati.")
         return termini.VERSIONE
 
     @app.get("/api/informazioni")
@@ -225,7 +226,7 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
     def leggi_invito(token: str):
         invito = repo.invito_valido(pool, sicurezza.impronta(token))
         if invito is None:
-            raise HTTPException(404, "Invito non valido, già usato o scaduto.")
+            raise HTTPException(404, "Invito non valido, già utilizzato o scaduto.")
         return {"email": invito["email"], "termini": termini.VERSIONE}
 
     @app.post("/api/invito/{token}", dependencies=[Depends(stessa_origine), Depends(accessi_aperti)])
@@ -236,7 +237,7 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
         hash_pw = sicurezza.hash_password(password_valida(str(dati.get("password", ""))))
         utente = repo.usa_invito(pool, sicurezza.impronta(token), nome, hash_pw, versione)
         if utente is None:
-            raise HTTPException(404, "Invito non valido, già usato o scaduto.")
+            raise HTTPException(404, "Invito non valido, già utilizzato o scaduto.")
         log.info("invito accettato: utente %s", utente["id"])
         apri_sessione(response, utente["id"])
         return {"ok": True}
@@ -260,7 +261,7 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
         """Il browser manda l'indirizzo a cui svegliarlo: solo quello di un servizio di notifiche vero."""
         endpoint = str(dati.get("endpoint", ""))
         if not avvisi.indirizzo_valido(endpoint):
-            raise HTTPException(400, "Questo browser usa un servizio di notifiche che non conosco.")
+            raise HTTPException(400, "Servizio di notifiche del browser non supportato.")
         repo.attiva_avvisi(pool, sicurezza.impronta(request.cookies[nome_cookie]), endpoint,
                            f"https://{request.headers.get('host', '')}"[:200])
         return {"ok": True}
@@ -305,7 +306,8 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
             sotto = any(formati.nome_cartella(p["nome"]).startswith(f"{vecchia}/")
                         for p in repo.progetti_di(pool, utente))
             if vecchia.rpartition("/")[0] != nuova.rpartition("/")[0] or (sotto and vecchia != nuova):
-                raise HTTPException(400, "Così la cartella cambia posto: crea il progetto nuovo e spostaci i testi.")
+                raise HTTPException(400, "La modifica comporterebbe lo spostamento della cartella: "
+                                         "creare un nuovo progetto e trasferirvi i testi.")
         try:
             riga = repo.aggiorna_progetto(pool, utente, progetto_id, *dati_progetto(dati))
         except UniqueViolation:
@@ -350,7 +352,7 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
         if lingua not in LINGUE:
             raise HTTPException(400, "Lingua non valida.")
         if await run_in_threadpool(repo.job_creati_oggi, pool, utente) >= lim["max_job_giorno"]:
-            raise HTTPException(429, f"Hai raggiunto il limite di {lim['max_job_giorno']} trascrizioni al giorno.")
+            raise HTTPException(429, f"Raggiunto il limite di {lim['max_job_giorno']} trascrizioni giornaliere.")
         await run_in_threadpool(repo.controlla_libero, pool, utente)
         massimo = lim["max_mb"] * 2**20
         if max(int(request.headers.get("content-length") or 0), totale) > massimo:
@@ -366,7 +368,7 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
             if da != ricevuti:
                 return JSONResponse({"detail": "Il caricamento riprende.", "ricevuti": ricevuti}, status_code=409)
             if not ricevuti and len(list(cfg.cartella_audio.glob(f"u{utente['id']}-*"))) >= CARICAMENTI_MAX:
-                raise HTTPException(429, "Troppi caricamenti lasciati a metà: riprova tra un'ora.")
+                raise HTTPException(429, "Troppi caricamenti incompleti: riprovare tra un'ora.")
         else:
             da = totale = 0
         scritti, a_meta = da, False
@@ -511,7 +513,7 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
         sul_file = "drive_id" in job
         testo = formati.riscritto(job["testo"], segmenti) if sul_file else pipeline.formatta(segmenti)
         if not segmenti:
-            raise HTTPException(400, "Il testo sarebbe vuoto: per cancellarlo usa Elimina.")
+            raise HTTPException(400, "Il testo non può essere vuoto: per rimuoverlo utilizzare «Elimina».")
         if len(testo.encode()) > formati.TESTO_MAX:
             raise HTTPException(413, "Il testo è troppo lungo.")
         if sul_file:
@@ -575,7 +577,7 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
         if esito is None:
             raise HTTPException(404, NON_TROVATO)
         if not esito:
-            raise HTTPException(409, "Claude sta ancora rispondendo.")
+            raise HTTPException(409, "Risposta di Claude in corso di elaborazione.")
         return leggi_chat(job_id, utente)
 
     # --- raccolta: i testi finiti -------------------------------------------
@@ -584,7 +586,7 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
         """Gli ID di una selezione. Quelli che non sono dell'utente li scarta repo, senza dirlo."""
         ids = dati.get("ids")
         if not isinstance(ids, list) or not 1 <= len(ids) <= SELEZIONE_MAX:
-            raise HTTPException(400, f"Scegli da 1 a {SELEZIONE_MAX} testi.")
+            raise HTTPException(400, f"Selezionare da 1 a {SELEZIONE_MAX} testi.")
         return ids
 
     def almeno_uno(righe: list[dict]) -> list[dict]:
@@ -604,7 +606,7 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
         """Le parole cercate stanno nel corpo e non nell'indirizzo, come il titolo."""
         parole = formati.riga_pulita(str(dati.get("parole", ""))[:200])
         if len(parole) < 2:
-            raise HTTPException(400, "Scrivi almeno due lettere.")
+            raise HTTPException(400, "Inserire almeno due caratteri.")
         return (disco.cerca(utente, parole) if disco.di(utente) else []) + repo.cerca_testi(pool, utente, parole)
 
     @app.post("/api/testi/sposta")
@@ -620,7 +622,8 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
     def conserva(dati: dict = Body(...), utente: dict = Depends(utente_corrente)):
         """Senza scadenza oppure, con «sempre» falso, per altri giorni contati da adesso."""
         if utente["lavoro"]:
-            raise HTTPException(403, "Con questo account i testi si cancellano dopo un giorno: scaricali.")
+            raise HTTPException(403, "Con questo account i testi vengono eliminati dopo 24 ore: "
+                                     "è necessario scaricarli.")
         giorni = None if dati.get("sempre", True) else cfg.giorni_conservazione
         righe = almeno_uno(repo.conserva_testi(pool, utente, scelti(dati), giorni))
         log.info("testi %s: %s", "conservati" if giorni is None else "con una nuova scadenza", len(righe))
@@ -681,7 +684,8 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
                                     limite_opzionale(dati, "max_job_giorno"))
         if riga is None:
             raise HTTPException(400 if utente_id == admin["id"] else 404,
-                                "Non puoi disattivare il tuo account." if utente_id == admin["id"] else NON_TROVATO)
+                                "Non è possibile disattivare il proprio account."
+                                if utente_id == admin["id"] else NON_TROVATO)
         log.info("utente %s aggiornato dall'admin", utente_id)
         return {"ok": True}
 
@@ -691,7 +695,8 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
         job = repo.elimina_utente(pool, admin, utente_id)
         if job is None:
             raise HTTPException(400 if utente_id == admin["id"] else 404,
-                                "Non puoi eliminare il tuo account." if utente_id == admin["id"] else NON_TROVATO)
+                                "Non è possibile eliminare il proprio account."
+                                if utente_id == admin["id"] else NON_TROVATO)
         for j in job:
             elimina_audio(cfg, j)
         for avanzo in cfg.cartella_audio.glob(f"u{utente_id}-*"):
@@ -783,13 +788,13 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
     @app.exception_handler(drive.ErroreDrive)
     async def drive_assente(_request: Request, exc: drive.ErroreDrive):
         log.warning("drive: %s", exc)
-        return JSONResponse({"detail": "Il Drive non risponde: riprova tra poco."}, status_code=503)
+        return JSONResponse({"detail": "Drive non raggiungibile: riprovare tra qualche minuto."}, status_code=503)
 
     @app.exception_handler(DataError)
     @app.exception_handler(UnicodeEncodeError)
     async def caratteri_vietati(_request: Request, _exc: Exception):
         """Caratteri che il database non accetta, per esempio il byte zero: l'errore è di chi li manda."""
-        return JSONResponse({"detail": "Ci sono caratteri non validi."}, status_code=400)
+        return JSONResponse({"detail": "Sono presenti caratteri non validi."}, status_code=400)
 
     @app.exception_handler(ClientDisconnect)
     async def invio_interrotto(_request: Request, _exc: ClientDisconnect):

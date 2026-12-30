@@ -77,7 +77,7 @@ function modulo(c, scritta) {
 }
 
 async function elimina(c) {
-  if (!await chiedi(`Eliminare il progetto «${c.nome}»?`, "Il glossario sparisce. I testi che ci sono dentro restano nella raccolta, senza progetto.", "Elimina")) return;
+  if (!await chiedi(`Eliminare il progetto «${c.nome}»?`, "Il glossario verrà eliminato. I testi contenuti resteranno nella raccolta, senza progetto.", "Elimina")) return;
   await prova(async () => { await api("DELETE", `/api/progetti/${c.id}`); await caricaProgetti(); });
 }
 

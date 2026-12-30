@@ -14,12 +14,12 @@ export async function api(metodo, percorso, corpo, comunque = false) {
     opzioni.body = JSON.stringify(corpo);
   }
   let r;
-  try { r = await fetch(percorso, opzioni); } catch { throw new Error("Il server non risponde: controlla la connessione."); }
+  try { r = await fetch(percorso, opzioni); } catch { throw new Error("Server non raggiungibile: verificare la connessione."); }
   const tipo = r.headers.get("content-type") ?? "";
   const dati = tipo.includes("json") ? await r.json() : tipo.includes("zip") ? await r.blob() : null;
   if (r.status === 401 && percorso !== "/api/accesso") {
     document.dispatchEvent(new Event("scollegato"));
-    throw new Error("Accesso scaduto: entra di nuovo.");
+    throw new Error("Sessione scaduta: effettuare nuovamente l'accesso.");
   }
   if (!r.ok) throw new Error(typeof dati?.detail === "string" ? dati.detail : `Il server ha risposto con un errore (${r.status}).`);
   return dati;
@@ -70,7 +70,7 @@ export function orario(secondi) {
 
 export function giorniRimasti(iso) {
   const g = Math.ceil((new Date(iso) - Date.now()) / 86400000);
-  return { giorni: g, testo: g > 1 ? `restano ${g} giorni` : "resta meno di un giorno" };
+  return { giorni: g, testo: g > 1 ? `scade tra ${g} giorni` : "scade in meno di un giorno" };
 }
 
 // senza maiuscole, accenti e a capo, lettera per lettera: le posizioni restano quelle del testo vero

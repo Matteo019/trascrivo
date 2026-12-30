@@ -3,7 +3,7 @@
 import { $, api, attivo, chiedi, data, durata, el, giorno, messaggio, minuti, percento, peso, PUNTO, sessione } from "./comune.js";
 import { creaPagine } from "./pagine.js";
 
-const STATI = { in_coda: "in coda", in_elaborazione: "in ascolto", completato: "completata", errore: "errore", annullato: "annullata" };
+const STATI = { in_coda: "in coda", in_elaborazione: "in elaborazione", completato: "completata", errore: "errore", annullato: "annullata" };
 const SCHEDE = ["utenti", "coda", "inviti"];
 let timer = 0;
 
@@ -71,9 +71,9 @@ function rigaCoda(j) {
   }
   if (attivo(j)) {
     azioni.append(bottone("Annulla", () => azione("POST", `/api/job/${j.id}/annulla`, undefined,
-      `Annullare il lavoro di ${j.proprietario}?`, "L'audio viene cancellato e la trascrizione si ferma.", "Ferma la trascrizione")));
+      `Annullare il lavoro di ${j.proprietario}?`, "La trascrizione verrà interrotta e l'audio eliminato.", "Interrompi trascrizione")));
   }
-  const stato = j.stato === "in_elaborazione" ? `in ascolto, ${percento(j)}%` : j.errore || STATI[j.stato];
+  const stato = j.stato === "in_elaborazione" ? `in elaborazione, ${percento(j)}%` : j.errore || STATI[j.stato];
   return el("li", { class: `stato-${j.stato}` },
     el("div", { class: "corpo" }, el("p", { class: "titolo" }, j.proprietario),
       el("p", { class: "dettagli" }, el("b", {}, stato), PUNTO, data(j.creato_il), PUNTO, minuti(j.durata_s), PUNTO, `priorità ${j.priorita}`)), azioni);
@@ -83,7 +83,7 @@ function rigaInvito(i) {
   return el("li", {}, el("div", { class: "corpo" }, el("p", { class: "titolo" }, i.email),
     el("p", { class: "dettagli" }, `${i.lavoro ? "modalità privata, " : ""}in attesa, scade ${giorno(i.scade_il)}`)),
   el("div", { class: "azioni" }, bottone("Revoca", () => azione("DELETE", `/api/admin/inviti/${i.id}`, undefined,
-    `Revocare l'invito per ${i.email}?`, "Il link smette subito di funzionare.", "Revoca"))));
+    `Revocare l'invito per ${i.email}?`, "Il link cesserà immediatamente di essere valido.", "Revoca"))));
 }
 
 const quanti = (n) => `${n} file`;
@@ -93,15 +93,15 @@ function rigaUtente(u) {
   return el("li", { class: u.attivo ? "stato-in_elaborazione" : null },
     el("div", { class: "corpo" }, el("p", { class: "titolo" }, u.nome || u.email),
       el("p", { class: "dettagli" }, el("b", {}, !u.attivo ? "disattivato" : u.ruolo === "admin" ? "amministratore" : u.lavoro ? "modalità privata" : "utente"), u.nome ? PUNTO : null, u.nome ? u.email : null, PUNTO,
-        u.ultimo_uso ? `ultimo uso ${data(u.ultimo_uso)}` : "mai entrato",
+        u.ultimo_uso ? `ultimo uso ${data(u.ultimo_uso)}` : "nessun accesso",
         u.ruolo === "admin" ? null : PUNTO, u.ruolo === "admin" ? null : u.termini_il ? `termini accettati ${data(u.termini_il)}` : "termini da accettare"),
-      el("p", { class: "dettagli" }, "30 giorni: ", el("b", {}, `${quanti(u.file_mese)}, ${durata(u.secondi_mese)}`), PUNTO, `in tutto: ${quanti(u.file_totali)}, ${durata(u.secondi_totali)}`,
+      el("p", { class: "dettagli" }, "30 giorni: ", el("b", {}, `${quanti(u.file_mese)}, ${durata(u.secondi_mese)}`), PUNTO, `totale: ${quanti(u.file_totali)}, ${durata(u.secondi_totali)}`,
         el("span", { class: "solo-largo" }, PUNTO, `oggi: ${u.job_oggi}`, PUNTO, `testi salvati: ${u.testi}, ${peso(u.spazio)}`))),
     el("div", { class: "azioni" }, bottone("Limiti", () => apriLimiti(u)),
-      stesso ? null : u.attivo ? bottone("Disattiva", () => azione("PUT", `/api/admin/utenti/${u.id}`, { ...u, attivo: false }, `Disattivare ${u.email}?`, "Viene scollegato subito e non può più entrare.", "Disattiva"))
-        : bottone("Riattiva", () => azione("PUT", `/api/admin/utenti/${u.id}`, { ...u, attivo: true }, `Riattivare ${u.email}?`, "Potrà entrare di nuovo con la sua password.", "Riattiva")),
-      stesso ? null : bottone("Elimina", () => azione("DELETE", `/api/admin/utenti/${u.id}`, undefined, `Eliminare ${u.email} per sempre?`,
-        "Spariscono l'account e tutto quello che c'è dentro: audio, testi, riassunti, chat e progetti. Non si può annullare.", "Elimina per sempre"))));
+      stesso ? null : u.attivo ? bottone("Disattiva", () => azione("PUT", `/api/admin/utenti/${u.id}`, { ...u, attivo: false }, `Disattivare ${u.email}?`, "L'utente verrà disconnesso immediatamente e non potrà più accedere.", "Disattiva"))
+        : bottone("Riattiva", () => azione("PUT", `/api/admin/utenti/${u.id}`, { ...u, attivo: true }, `Riattivare ${u.email}?`, "L'utente potrà accedere nuovamente con la propria password.", "Riattiva")),
+      stesso ? null : bottone("Elimina", () => azione("DELETE", `/api/admin/utenti/${u.id}`, undefined, `Eliminare definitivamente ${u.email}?`,
+        "Verranno eliminati l'account e tutti i contenuti: audio, testi, riassunti, chat e progetti. L'operazione è irreversibile.", "Elimina definitivamente"))));
 }
 
 function apriLimiti(u) {
@@ -123,10 +123,10 @@ $("form-nuovo-invito").addEventListener("submit", async (ev) => {
     const invito = await api("POST", "/api/admin/inviti", { email: ev.target.elements.email.value, lavoro: ev.target.elements.lavoro.checked });
     const link = `${location.origin}/#invito=${invito.token}`;
     $("link-invito").replaceChildren(
-      el("p", {}, `Link per ${invito.email}: vale una volta sola e scade ${giorno(invito.scade_il)}. Mandalo tu, il servizio non invia email.`),
+      el("p", {}, `Link per ${invito.email}: utilizzabile una sola volta, scade ${giorno(invito.scade_il)}. Il servizio non invia email: trasmettere il link al destinatario.`),
       el("code", {}, link),
-      bottone("Copia il link", async () => {
-        try { await navigator.clipboard.writeText(link); messaggio("Link copiato."); } catch { messaggio("Il browser non permette di copiare: selezionalo a mano."); }
+      bottone("Copia link", async () => {
+        try { await navigator.clipboard.writeText(link); messaggio("Link copiato."); } catch { messaggio("Copia non consentita dal browser: selezionare il link manualmente."); }
       }));
     $("link-invito").hidden = false;
     ev.target.reset();

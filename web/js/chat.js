@@ -28,7 +28,7 @@ export async function apriChat(testo, quandoCambia) {
   $("form-chat").hidden = false;
   $("chat-testi").replaceChildren();
   $("chat-scrivi").value = "";
-  attesa("Apro la chat…");
+  attesa("Apertura della chat in corso…");
   const letta = await chiama("GET");
   // aperta per la prima volta: comincia lui
   if (letta && !letta.messaggi.length && letta.chat === "ferma" && !letta.errore) await chiama("POST", {});
@@ -70,12 +70,12 @@ function disegna(prima) {
   if (prima && firma(prima) === firma(ultima)) return;
   $("chat-testi").replaceChildren(...ultima.messaggi.map((m) => el("div", { class: `fumetto di-${m.chi}` },
     ...(m.chi === "claude" ? inNodi(m.testo) : [el("p", {}, m.testo)]))));
-  if (lavora) attesa(ultima.stato === "da_fare" || ultima.stato === "in_corso" ? "Prima preparo il riassunto, poi ti faccio le domande" : "Sto leggendo");
+  if (lavora) attesa(ultima.stato === "da_fare" || ultima.stato === "in_corso" ? "Elaborazione del riassunto in corso; seguiranno le domande" : "Elaborazione in corso");
   else if (ultima.errore) {
     $("chat-testi").append(el("div", { class: "chat-errore" }, el("p", {}, ultima.errore),
       el("button", { class: "bottone", type: "button", onclick: () => chiama("POST", {}) }, "Riprova")));
   }
-  if (ultima.finita && !lavora) $("chat-testi").append(el("p", { class: "chat-attesa" }, "Il riassunto è corretto. Con questo account ogni testo si perfeziona una volta sola."));
+  if (ultima.finita && !lavora) $("chat-testi").append(el("p", { class: "chat-attesa" }, "Riassunto aggiornato. Con questo account è previsto un solo perfezionamento per testo."));
   inFondo();
 }
 

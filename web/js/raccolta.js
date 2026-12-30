@@ -74,7 +74,7 @@ function disegna() {
   const vuota = !presenti().length;
   $("raccolta-vuota").hidden = !vuota;
   $("nessun-testo").hidden = vuota || righe.length > 0 || aBacheche();
-  $("nessun-testo").textContent = trovati ? `Nessun testo con «${$("cerca").value.trim()}»${typeof mostrato !== "number" ? "" : " in questo progetto"}.` : "Questo progetto è vuoto.";
+  $("nessun-testo").textContent = trovati ? `Nessun testo con «${$("cerca").value.trim()}»${typeof mostrato !== "number" ? "" : " in questo progetto"}.` : "Il progetto non contiene testi.";
   for (const n of ["form-cerca", "filtro-progetti"]) $(n).hidden = vuota && !trovati;
   disegnaScelta();
 }
@@ -88,14 +88,14 @@ function riga(t) {
     el("span", { class: "solo-stretto" }, PUNTO, durata.join("\u00a0"), PUNTO, parole(t.parole), PUNTO, peso(t.dimensione)), PUNTO,
     rimasti ? el("span", { class: rimasti.giorni <= 1 ? "urgente" : null, title: `Scade ${giorno(t.testo_scade_il)}` }, rimasti.testo) : t.sul_drive ? "sul Drive" : "conservato");
   return el("li", { class: `${colore(t.progetto_id)}${freschi.has(t.id) ? " fresco" : ""}` }, el("div", { class: "testo-riga" },
-    el("label", { class: "scelta" }, el("input", { type: "checkbox", "aria-label": `Scegli «${nome}»`, "data-azione": "scegli" })),
+    el("label", { class: "scelta" }, el("input", { type: "checkbox", "aria-label": `Seleziona «${nome}»`, "data-azione": "scegli" })),
     el("div", { class: "corpo" }, titolo, dettagli, voceRiassunto(t),
       estratto && el("p", { class: "estratto" }, ...evidenzia(estratto))),
     el("p", { class: "misura" }, parole(t.parole), el("br"), peso(t.dimensione)),
     el("p", { class: "durata" }, durata[0], durata[1] && el("small", {}, durata[1])),
     el("div", { class: "azioni" },
-      sessione.io.drive || sessione.io.lavoro ? null : el("button", { class: `conserva${rimasti ? "" : " si"}`, type: "button", "data-azione": "conserva", title: rimasti ? "Non farlo scadere" : `Fai scadere tra ${sessione.io.conservazione_giorni} giorni`,
-        "aria-label": rimasti ? `Conserva «${nome}»` : `Conservato: fai scadere «${nome}»`, onclick: () => conserva([t], Boolean(rimasti)) },
+      sessione.io.drive || sessione.io.lavoro ? null : el("button", { class: `conserva${rimasti ? "" : " si"}`, type: "button", "data-azione": "conserva", title: rimasti ? "Conserva senza scadenza" : `Ripristina scadenza: ${sessione.io.conservazione_giorni} giorni`,
+        "aria-label": rimasti ? `Conserva «${nome}»` : `Conservato: ripristina la scadenza di «${nome}»`, onclick: () => conserva([t], Boolean(rimasti)) },
       icona("chiuso"), el("span", {}, rimasti ? "Conserva" : "Conservato")),
       tondo("scarica", `Scarica «${nome}»`, "scarica", () => apriScarica(t)),
       tondo("cestino", `Elimina «${nome}»`, "elimina", () => elimina([t])))));
@@ -104,7 +104,7 @@ function riga(t) {
 function voceRiassunto(t) {
   if (!sessione.io.agente) return null;
   if (t.ha_riassunto) return el("a", { class: "del-riassunto", href: `#testo=${t.id}&vista=riassunto`, "data-azione": "riassunto" }, icona("raccolta"), "Riassunto");
-  return inArrivo(t) ? el("p", { class: "dettagli" }, "Riassunto in arrivo") : null;
+  return inArrivo(t) ? el("p", { class: "dettagli" }, "Riassunto in elaborazione") : null;
 }
 
 // --- bacheche: una per argomento, con le trascrizioni e i riassunti ------------------------------------
@@ -129,8 +129,8 @@ function bacheca(v) {
   const riassunti = v.testi.filter((t) => t.ha_riassunto);
   return el("li", { class: `bacheca pannello ${colore(v.chi)}` },
     el("h2", {}, el("button", { type: "button", "data-azione": "apri", onclick: apri }, el("span", {}, v.nome), icona("dopo"))),
-    el("div", { class: "due-parti" }, parte("Trascrizioni", v.testi, "", "Ancora nessuna"),
-      parte("Riassunti", riassunti, "&vista=riassunto", v.testi.some(inArrivo) ? "In arrivo" : "Ancora nessuno")));
+    el("div", { class: "due-parti" }, parte("Trascrizioni", v.testi, "", "Nessuna trascrizione"),
+      parte("Riassunti", riassunti, "&vista=riassunto", v.testi.some(inArrivo) ? "In elaborazione" : "Nessun riassunto")));
 }
 
 function evidenzia(t) {
@@ -188,11 +188,11 @@ function disegnaScelta() {
   $("scegli-tutti").indeterminate = n > 0 && n < quante;
   $("quanti").textContent = String(n);
   $("scelti").textContent = n === 1 ? "scelto" : "scelti";
-  $("quanti-voce").textContent = n === 1 ? "1 testo scelto" : `${n} testi scelti`;
+  $("quanti-voce").textContent = n === 1 ? "1 testo selezionato" : `${n} testi selezionati`;
   $("barra-scelta").hidden = n === 0;
   $("scelta-conserva").hidden = sessione.io.drive || sessione.io.lavoro;
   const conservati = n > 0 && sceltiOra().every((t) => !t.testo_scade_il);
-  $("scelta-conserva").replaceChildren(icona(conservati ? "aperto" : "chiuso"), conservati ? "Fai scadere" : "Conserva");
+  $("scelta-conserva").replaceChildren(icona(conservati ? "aperto" : "chiuso"), conservati ? "Ripristina scadenza" : "Conserva");
 }
 
 const sceltiOra = () => visibili().filter((t) => scelti.has(t.id));
@@ -231,7 +231,7 @@ async function prova(percorso, lista, corpo) {
   try {
     return await api("POST", `/api/testi/${percorso}`, { ids: lista.map((t) => t.id), ...corpo });
   } catch (e) {
-    messaggio(e.message === "Non trovato." ? "Non ci sono più: sono scaduti o già eliminati." : e.message);
+    messaggio(e.message === "Non trovato." ? "Testi non più disponibili: scaduti o già eliminati." : e.message);
     aggiornaRaccolta();
     return null;
   }
@@ -243,7 +243,7 @@ export async function conserva(lista, sempre) {
   for (const c of cambiati) for (const t of [testo(c.id), ...lista]) if (t?.id === c.id) t.testo_scade_il = c.testo_scade_il;
   disegna();
   const uno = cambiati.length === 1;
-  messaggio(sempre ? (uno ? "Conservato: non scade più." : `${testiInTutto(cambiati.length)} conservati: non scadono più.`)
+  messaggio(sempre ? (uno ? "Testo conservato senza scadenza." : `${testiInTutto(cambiati.length)} conservati senza scadenza.`)
     : `${uno ? "Scade" : "Scadono"} ${giorno(cambiati[0].testo_scade_il)}.`);
   return true;
 }
@@ -254,7 +254,7 @@ export async function mettiIn(lista, progetto) {
   for (const s of spostati) for (const t of [testo(s.id), ...lista]) if (t?.id === s.id) t.progetto_id = progetto;
   scelti.clear();
   disegna();
-  const dove = progetto ? `in «${nomeProgetto(progetto)}»` : "fuori dai progetti";
+  const dove = progetto ? `in «${nomeProgetto(progetto)}»` : "in «Nessun progetto»";
   messaggio(spostati.length === 1 ? `Spostato ${dove}.` : `${testiInTutto(spostati.length)} spostati ${dove}.`);
   return true;
 }
@@ -264,7 +264,7 @@ creaPagine($("sposta-dove"), () => [...$("sposta-dove").children], { quante: 5 }
 function sposta(lista) {
   const vai = async (progetto) => { if (await mettiIn(lista, progetto)) $("dialogo-sposta").close(); };
   $("sposta-titolo").textContent = lista.length === 1 ? `Sposta «${titoloDi(lista[0])}»` : `Sposta ${testiInTutto(lista.length)}`;
-  $("sposta-dove").replaceChildren(...[...progetti.map((c) => [c.id, c.nome]), [null, "Fuori dai progetti"]].map(([id, nome]) =>
+  $("sposta-dove").replaceChildren(...[...progetti.map((c) => [c.id, c.nome]), [null, "Nessun progetto"]].map(([id, nome]) =>
     el("li", {}, el("button", { type: "button", class: colore(id), onclick: () => vai(id) }, el("i"), nome))));
   $("errore-sposta").textContent = "";
   $("form-sposta").reset();
@@ -280,8 +280,8 @@ function sposta(lista) {
 export async function elimina(lista) {
   const uno = lista.length === 1;
   if (!await chiedi(uno ? `Eliminare «${titoloDi(lista[0])}»?` : `Eliminare ${testiInTutto(lista.length)}?`,
-    sessione.io.drive ? `${uno ? "Il file si cancella" : "I file si cancellano"} anche dal Drive${lista.some((t) => t.ha_riassunto) ? ", con il riassunto" : ""}. Hai ${RIPENSAMENTO / 1000} secondi per ripensarci, poi si può ancora recuperare dal cestino della libreria, sul Drive.`
-    : `${uno ? "Il testo si cancella" : "I testi si cancellano"} dal server. Hai ${RIPENSAMENTO / 1000} secondi per ripensarci, poi non si recupera più niente.`, "Elimina")) return false;
+    sessione.io.drive ? `${uno ? "Il file verrà eliminato" : "I file verranno eliminati"} anche dal Drive${lista.some((t) => t.ha_riassunto) ? ", con il riassunto" : ""}. L'operazione è annullabile entro ${RIPENSAMENTO / 1000} secondi; in seguito il recupero è possibile dal cestino della libreria sul Drive.`
+    : `${uno ? "Il testo verrà eliminato" : "I testi verranno eliminati"} dal server. L'operazione è annullabile entro ${RIPENSAMENTO / 1000} secondi; in seguito è definitiva.`, "Elimina")) return false;
   svuotaCestino();
   cestino = { ids: lista.map((t) => t.id), timer: setTimeout(svuotaCestino, RIPENSAMENTO) };
   disegna();
@@ -293,7 +293,7 @@ function ripesca() {
   clearTimeout(cestino?.timer);
   cestino = null;
   disegna();
-  messaggio("Niente è stato eliminato.");
+  messaggio("Eliminazione annullata.");
 }
 
 export async function svuotaCestino() {
@@ -304,7 +304,7 @@ export async function svuotaCestino() {
   cestino = null;
   testi &&= testi.filter((t) => !ids.includes(t.id));
   try { await api("POST", "/api/testi/elimina", { ids }, true); } catch (e) {
-    if (e.message !== "Non trovato.") messaggio(`Non eliminati. ${e.message}`);
+    if (e.message !== "Non trovato.") messaggio(`Eliminazione non riuscita. ${e.message}`);
     aggiornaRaccolta();
   }
 }

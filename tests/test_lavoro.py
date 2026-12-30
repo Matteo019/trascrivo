@@ -48,7 +48,7 @@ def test_una_alla_volta_e_cinque_al_giorno(app, utenti, worker, cfg):
         job = ditta.carica()
         assert job.status_code == 201
         r = ditta.carica()
-        assert r.status_code == 429 and ("alla volta" in r.json()["detail"] or n == 4)
+        assert r.status_code == 429 and ("per volta" in r.json()["detail"] or n == 4)
         assert len(list(cfg.cartella_audio.iterdir())) == 1
         worker.esegui_uno()
         assert ditta.delete(f"/api/job/{job.json()['id']}").status_code == 200

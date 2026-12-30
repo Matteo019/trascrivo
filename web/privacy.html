@@ -12,94 +12,99 @@
 <script src="js/tema.js"></script>
 <script type="module" src="js/privacy.js"></script>
 </head>
-<!-- cambiando qualcosa che conta: nuova data qui e in trascrivo/termini.py. Chi ha già un account lo accetta di nuovo -->
-<body class="legale" data-versione="2026-12-30">
+<!-- cambiando qualcosa che conta: nuova versione qui e in trascrivo/termini.py. Chi ha già un account lo accetta di nuovo -->
+<body class="legale" data-versione="2026-12-30.2">
 <main>
   <header>
     <a class="bottone" href="/">Torna a Trascrivo</a>
     <button type="button" id="tema" class="tondo"><svg class="icona" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   </header>
 
-  <h1>Privacy e termini</h1>
-  <p>Aggiornati il 30 dicembre 2026.</p>
+  <h1>Informativa privacy e termini d'uso</h1>
+  <p>Ultimo aggiornamento: 30 dicembre 2026</p>
 
-  <section class="pannello">
-    <h2>In breve</h2>
-    <ul>
-      <li>L'audio si cancella appena la trascrizione è finita.</li>
-      <li>Il testo si cancella da solo dopo <span class="giorni">7</span> giorni, se non scegli di conservarlo.</li>
-      <li>La trascrizione si fa su un server privato in Italia, con un programma che gira lì: niente audio o testi a servizi di intelligenza artificiale esterni.</li>
-      <li><b>Carica solo registrazioni che hai il permesso di fare, e avvisa le persone registrate.</b></li>
-    </ul>
-  </section>
+  <h2 id="privacy">Informativa sul trattamento dei dati personali</h2>
+  <p>La presente informativa è resa ai sensi dell'art. 13 del Regolamento (UE) 2016/679 («GDPR») e riguarda il trattamento dei dati personali degli utenti del servizio di trascrizione «Trascrivo» (di seguito, il «Servizio»).</p>
 
-  <h2 id="privacy">Informativa privacy</h2>
+  <h3>1. Titolare del trattamento</h3>
+  <p>Il Titolare del trattamento è <b class="titolare">il gestore del Servizio</b>, persona fisica che gestisce il Servizio su un proprio server. Il Titolare può essere contattato al seguente recapito: <span class="contatto">quello da cui è pervenuto l'invito</span>.</p>
 
-  <h3>Chi tratta i dati</h3>
-  <p>Il titolare è <b class="titolare">chi ti ha mandato l'invito</b>, una persona privata che gestisce il servizio su un server suo. Contatto: <span class="contatto">quello da cui hai ricevuto l'invito</span>.</p>
-
-  <h3>Quali dati, perché e per quanto</h3>
+  <h3>2. Dati trattati, finalità e periodo di conservazione</h3>
   <dl>
-    <dt>Email, nome e password</dt>
-    <dd>Per creare e proteggere l'account. La password non si può rileggere: se ne salva solo un'impronta. Restano finché esiste l'account.</dd>
-    <dt>Audio</dt>
-    <dd>Per trascriverlo. Si cancella appena la trascrizione finisce, anche se non riesce o la annulli.</dd>
-    <dt>Testi, titoli e correzioni</dt>
-    <dd>Per farteli leggere, cercare e scaricare. Restano <span class="giorni">7</span> giorni, o finché non li elimini se scegli «Conserva». Il titolo parte dal nome del file.</dd>
-    <dt>Progetti e glossari</dt>
-    <dd>Li scrivi tu, per ordinare i testi e far riconoscere meglio le parole. Restano finché non li elimini.</dd>
-    <dt>Utilizzo</dt>
-    <dd>Quanti file e minuti di audio al giorno e l'ultimo accesso, per i limiti e per gestire il servizio. Restano finché esiste l'account.</dd>
-    <dt>Accettazione di questi testi</dt>
-    <dd>Data e versione, per ricordare che li hai accettati. Restano finché esiste l'account.</dd>
-    <dt>Indirizzo IP di chi sbaglia la password</dt>
-    <dd>Per proteggere gli account. Gli errori si contano per 24 ore; una riga resta nei registri tecnici del server finché non viene sostituita dalle più recenti. Dopo 15 errori in un giorno l'indirizzo viene bloccato, anche presso Cloudflare, finché il titolare non lo sblocca.</dd>
-    <dt>Avvisi a fine lavoro</dt>
-    <dd>Solo se li attivi: l'indirizzo che il tuo browser usa per le notifiche. Si cancella quando li spegni o esci.</dd>
+    <dt>a) Dati dell'account (email, nome e password)</dt>
+    <dd>Sono trattati per la creazione, la gestione e la protezione dell'account. La password è conservata esclusivamente in forma di impronta crittografica non reversibile. Conservazione: fino alla cancellazione dell'account.</dd>
+    <dt>b) File audio</dt>
+    <dd>Sono trattati al solo fine di eseguire la trascrizione. Conservazione: fino al termine dell'elaborazione, anche in caso di errore o di annullamento.</dd>
+    <dt>c) Trascrizioni, titoli e correzioni</dt>
+    <dd>Sono trattati per consentirne la consultazione, la ricerca, la modifica e il download. Il titolo è ricavato dal nome del file ed è modificabile. Conservazione: <span class="giorni">7</span> giorni, ovvero fino all'eliminazione da parte dell'Utente qualora questi scelga la funzione «Conserva».</dd>
+    <dt>d) Progetti e glossari</dt>
+    <dd>Sono inseriti dall'Utente per organizzare i testi e migliorare il riconoscimento dei termini. Conservazione: fino all'eliminazione da parte dell'Utente o alla cancellazione dell'account.</dd>
+    <dt>e) Dati di utilizzo</dt>
+    <dd>Comprendono il numero di file, i minuti di audio elaborati per giorno e la data dell'ultimo utilizzo. Sono trattati per l'applicazione dei limiti e la gestione del Servizio. Conservazione: fino alla cancellazione dell'account.</dd>
+    <dt>f) Accettazione dei presenti documenti</dt>
+    <dd>Sono registrate la data e la versione accettata, al fine di documentare l'avvenuta accettazione. Conservazione: fino alla cancellazione dell'account.</dd>
+    <dt>g) Indirizzo IP relativo ai tentativi di accesso non riusciti</dt>
+    <dd>È trattato per la sicurezza degli account e del Servizio. I tentativi sono conteggiati per 24 ore; l'indirizzo è inoltre annotato nei registri tecnici del server, soggetti a sovrascrittura periodica. Al raggiungimento di 15 tentativi non riusciti in 24 ore l'indirizzo è bloccato, anche presso Cloudflare, fino alla rimozione del blocco da parte del Titolare.</dd>
+    <dt>h) Dati relativi alle notifiche</dt>
+    <dd>Qualora l'Utente attivi gli avvisi di fine elaborazione, è conservato l'indirizzo tecnico assegnato dal servizio di notifiche del browser. Conservazione: fino alla disattivazione degli avvisi o alla chiusura della sessione.</dd>
   </dl>
-  <p>Il cookie serve solo a tenerti collegato. Nel browser restano anche poche preferenze, come il tema. Non ci sono pubblicità, statistiche o profilazione, e i tuoi dati non si usano per addestrare modelli.</p>
 
-  <h3>Su quale base</h3>
-  <p>Account, trascrizioni e avvisi servono a darti il servizio che hai chiesto (art. 6.1.b del GDPR). La protezione degli accessi si basa sul legittimo interesse a tenere al sicuro il servizio (art. 6.1.f).</p>
+  <h3>3. Base giuridica e natura del conferimento</h3>
+  <p>Il trattamento dei dati di cui alle lettere da a) a f) e h) è necessario all'esecuzione del Servizio richiesto dall'Utente (art. 6, par. 1, lett. b, GDPR). Il trattamento dei dati di cui alla lettera g) si fonda sul legittimo interesse del Titolare alla sicurezza del Servizio (art. 6, par. 1, lett. f, GDPR).</p>
+  <p>Il conferimento dell'email e della password è necessario per la creazione dell'account; in mancanza, non è possibile accedere al Servizio. L'attivazione delle notifiche è facoltativa.</p>
 
-  <h3>Chi altro vede i dati</h3>
+  <h3>4. Modalità del trattamento</h3>
+  <p>La trascrizione è eseguita in modo automatico su un server del Titolare situato in Italia. I file audio e i testi non sono trasmessi a servizi esterni di intelligenza artificiale e non sono utilizzati per l'addestramento di modelli.</p>
+
+  <h3>5. Destinatari dei dati</h3>
   <ul>
-    <li><b>Cloudflare</b> collega internet al server: i dati, audio compreso, passano dalla sua rete, che può trovarsi anche fuori dall'Unione europea.</li>
-    <li><b>Il servizio di notifiche del browser</b>, solo se attivi gli avvisi. Non riceve titoli né testi.</li>
-    <li><b>Il titolare</b> vede chi ha un account e quanto lo usa. Il servizio non gli mostra testi, titoli o progetti degli altri; gestendo il server, però, tecnicamente potrebbe accedervi.</li>
+    <li><b>Cloudflare</b>, quale fornitore del collegamento tra la rete internet e il server. I dati, compresi i file audio, transitano attraverso la sua infrastruttura, che può essere situata anche al di fuori dell'Unione europea.</li>
+    <li><b>Il fornitore del servizio di notifiche del browser</b>, esclusivamente qualora l'Utente attivi gli avvisi. Le notifiche non contengono titoli né testi.</li>
   </ul>
-  <p>I tuoi audio e i tuoi testi non vanno a servizi di intelligenza artificiale esterni. I dati non si vendono e non si danno a nessun altro.</p>
+  <p>Il Titolare visualizza l'elenco degli account e i relativi dati di utilizzo. Il Servizio non gli rende visibili i testi, i titoli e i progetti degli Utenti; in qualità di gestore del server, il Titolare dispone tuttavia della possibilità tecnica di accedere ai dati conservati.</p>
+  <p>I dati non sono venduti né comunicati ad altri soggetti, salvi gli obblighi di legge.</p>
 
-  <h3>I tuoi diritti</h3>
-  <p>Puoi chiedere di vedere, correggere, ricevere o cancellare i tuoi dati, di limitarne l'uso o di opporti, scrivendo a <span class="contatto">chi ti ha mandato l'invito</span>. I testi li puoi correggere, scaricare ed eliminare da solo. Eliminando l'account si cancella tutto quello che contiene. Puoi anche fare reclamo al <a href="https://www.garanteprivacy.it" rel="noreferrer">Garante per la protezione dei dati personali</a>.</p>
+  <h3>6. Cookie e strumenti analoghi</h3>
+  <p>Il Servizio utilizza esclusivamente un cookie tecnico, necessario al mantenimento della sessione, e conserva nel browser alcune preferenze di visualizzazione e funzionamento. Non sono impiegati cookie di profilazione, strumenti di analisi statistica o pubblicità.</p>
+
+  <h3>7. Diritti dell'interessato</h3>
+  <p>L'interessato può esercitare i diritti previsti dagli articoli da 15 a 22 del GDPR, tra cui l'accesso, la rettifica, la cancellazione, la limitazione, la portabilità e l'opposizione al trattamento, mediante richiesta al seguente recapito: <span class="contatto">quello da cui è pervenuto l'invito</span>.</p>
+  <p>L'Utente può inoltre correggere, scaricare ed eliminare autonomamente i propri testi. La cancellazione dell'account comporta l'eliminazione dei dati in esso contenuti.</p>
+  <p>Resta fermo il diritto di proporre reclamo al <a href="https://www.garanteprivacy.it" rel="noreferrer">Garante per la protezione dei dati personali</a>.</p>
 
   <h2 id="termini">Termini d'uso</h2>
 
-  <h3>Le registrazioni</h3>
+  <h3>1. Oggetto e accettazione</h3>
+  <p>I presenti termini disciplinano l'utilizzo del Servizio, che consente la trascrizione automatica di file audio. L'accettazione è condizione necessaria per la creazione dell'account e per l'utilizzo del Servizio.</p>
+
+  <h3>2. Account</h3>
+  <p>L'accesso è consentito esclusivamente su invito. L'account è personale e le credenziali non possono essere cedute a terzi. In caso di sospetta conoscenza delle credenziali da parte di terzi, l'Utente è tenuto a modificare la password e a informare il Titolare.</p>
+  <p>Il Titolare può sospendere o eliminare un account, in particolare in caso di violazione dei presenti termini.</p>
+
+  <h3>3. Obblighi dell'Utente</h3>
+  <p>L'Utente si impegna a:</p>
   <ul>
-    <li>Carica solo audio che hai il diritto di registrare e trascrivere.</li>
-    <li>Avvisa le persone registrate prima di cominciare e, quando serve, chiedi il loro consenso.</li>
-    <li>Rispetta le regole del posto in cui registri. Per il lavoro serve prima l'ok dell'azienda; per le lezioni, quello del docente o della scuola.</li>
-    <li>Non caricare dati delicati di altre persone, come salute o opinioni politiche, se non hai una base legale per farlo.</li>
+    <li>caricare esclusivamente registrazioni che ha il diritto di effettuare e di trascrivere;</li>
+    <li>informare preventivamente le persone registrate e acquisirne il consenso, ove richiesto;</li>
+    <li>rispettare le norme e i regolamenti del luogo in cui avviene la registrazione, ottenendo preventivamente l'autorizzazione dell'azienda, del docente o dell'istituto, ove necessaria;</li>
+    <li>non caricare categorie particolari di dati personali di terzi, quali quelli relativi alla salute o alle opinioni politiche, in assenza di un'idonea base giuridica;</li>
+    <li>non caricare contenuti illeciti o lesivi di diritti altrui.</li>
   </ul>
 
-  <h3>Responsabilità</h3>
-  <ul>
-    <li>Delle registrazioni, dei consensi, dei file che carichi e dell'uso che fai dei testi rispondi <b>soltanto tu</b>. Il titolare non li controlla e non li approva.</li>
-    <li>Se una persona registrata, un'azienda o chiunque altro protesta per quello che hai caricato o usato, te ne occupi tu e tieni indenne il titolare da richieste e costi che ne derivano.</li>
-    <li>Il servizio è fornito gratis e «così com'è», senza garanzie. Nei limiti consentiti dalla legge, il titolare non risponde di errori nei testi, interruzioni, perdita di dati o danni che derivano dall'uso del servizio.</li>
-    <li>Restano fermi la responsabilità per dolo o colpa grave e i diritti che la legge ti riconosce, compresi quelli sui tuoi dati personali.</li>
-  </ul>
+  <h3>4. Responsabilità dell'Utente e manleva</h3>
+  <p>L'Utente è l'unico responsabile delle registrazioni, dell'acquisizione dei consensi, dei contenuti caricati e dell'utilizzo delle trascrizioni. Il Titolare non esercita alcun controllo preventivo sui contenuti e non li approva.</p>
+  <p>L'Utente si impegna a tenere indenne il Titolare da pretese, richieste di risarcimento e costi avanzati da terzi in conseguenza dei contenuti caricati o dell'utilizzo del Servizio in violazione dei presenti termini.</p>
 
-  <h3>L'account</h3>
-  <p>Si entra solo su invito e l'account è personale: non dare la password a nessuno. Se pensi che qualcuno la conosca, cambiala e avvisa il titolare. Il titolare può sospendere o eliminare un account, per esempio se viene usato contro queste regole.</p>
+  <h3>5. Caratteristiche e limiti del Servizio</h3>
+  <p>Il Servizio è fornito a titolo gratuito, nello stato in cui si trova e senza garanzie di continuità, disponibilità o accuratezza. Il Titolare può modificarlo, sospenderlo o cessarlo. L'utilizzo è soggetto ai limiti di durata, dimensione e numero di file indicati nell'applicazione.</p>
+  <p>Le trascrizioni sono generate automaticamente e possono contenere errori od omissioni: l'Utente è tenuto a verificarle prima dell'uso. Il Servizio non garantisce copie di sicurezza dei testi; è onere dell'Utente scaricare e conservare quelli di proprio interesse.</p>
 
-  <h3>Il servizio</h3>
-  <p>È gratuito e gestito da una persona sola: può fermarsi, essere lento o chiudere. Ci sono limiti di durata, dimensione e numero di file, indicati nella pagina. Non fa copie di sicurezza dei testi: <b>scarica quelli che ti servono</b>.</p>
-  <p>Trascrizioni e riassunti sono automatici e possono contenere errori: rileggili prima di usarli.</p>
+  <h3>6. Limitazione di responsabilità</h3>
+  <p>Nei limiti consentiti dalla legge, il Titolare non risponde di errori nelle trascrizioni, interruzioni del Servizio, perdita di dati o danni derivanti dall'utilizzo o dal mancato utilizzo del Servizio.</p>
+  <p>Restano ferme la responsabilità per dolo o colpa grave e le tutele inderogabili previste dalla legge, comprese quelle in materia di protezione dei dati personali.</p>
 
-  <h3>Se qualcosa cambia</h3>
-  <p>Quando questi testi cambiano in modo importante, al primo accesso ti viene chiesto di leggerli e accettarli di nuovo. Se non sei d'accordo puoi uscire e chiedere di eliminare l'account.</p>
+  <h3>7. Modifiche</h3>
+  <p>In caso di modifiche rilevanti dei presenti documenti, all'Utente è richiesto di prenderne visione e di accettarli nuovamente al primo accesso successivo. L'Utente che non intenda accettarli può interrompere l'utilizzo del Servizio e richiedere la cancellazione dell'account.</p>
 </main>
 </body>
 </html>

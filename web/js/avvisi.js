@@ -35,7 +35,7 @@ async function iscrivi() {
 $("avvisi").addEventListener("click", async () => {
   if (accesi) {
     ricorda(false);
-    messaggio("Niente più avvisi.");
+    messaggio("Notifiche disattivate.");
     try {
       await api("DELETE", "/api/avvisi");
       await (await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription())?.unsubscribe();
@@ -43,18 +43,18 @@ $("avvisi").addEventListener("click", async () => {
     return;
   }
   if (!window.Notification || !window.PushManager || !navigator.serviceWorker) {
-    messaggio("Questo browser non ha le notifiche. Su iPhone prima aggiungi la pagina alla schermata Home.");
+    messaggio("Il browser in uso non supporta le notifiche. Su iPhone è necessario aggiungere la pagina alla schermata Home.");
     return;
   }
   if (await Notification.requestPermission() !== "granted") {
-    messaggio("Le notifiche sono bloccate: attivale nelle impostazioni del browser per questo sito.");
+    messaggio("Notifiche bloccate: abilitarle nelle impostazioni del browser.");
     return;
   }
   try {
     await iscrivi();
     ricorda(true);
-    messaggio("Fatto. Ti avviso quando finisce, anche con l'app chiusa.");
-  } catch { messaggio("Gli avvisi non si sono attivati: il browser non raggiunge il suo servizio di notifiche."); }
+    messaggio("Notifiche attivate, anche ad applicazione chiusa.");
+  } catch { messaggio("Attivazione non riuscita: servizio di notifiche del browser non raggiungibile."); }
 });
 
 // a ogni accesso: la sessione è nuova e il server deve sapere di nuovo dove avvisare
@@ -62,7 +62,7 @@ export function riprendiAvvisi() { if (accesi) iscrivi().catch(() => {}); }
 
 export function avvisaFine(riuscite, fallite, apri) {
   if (!riuscite && !fallite) return;
-  const testo = !riuscite ? "Una trascrizione non è riuscita." : riuscite === 1 ? "Una trascrizione è pronta." : `${riuscite} trascrizioni sono pronte.`;
+  const testo = !riuscite ? "Trascrizione non riuscita." : riuscite === 1 ? "Trascrizione completata." : `${riuscite} trascrizioni completate.`;
   messaggio(testo, apri && "Leggi", apri);
   if (!document.hidden) return;
   nuove += riuscite + fallite;

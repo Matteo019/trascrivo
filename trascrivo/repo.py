@@ -207,7 +207,7 @@ def job_creati_oggi(pool: ConnectionPool, utente: dict) -> int:
 def una_alla_volta(c, utente: dict):
     if utente["lavoro"] and c.execute("SELECT 1 FROM job WHERE proprietario_id = %s AND stato = ANY(%s) LIMIT 1",
                                       (utente["id"], list(STATI_ATTIVI))).fetchone():
-        raise Limite("Una trascrizione alla volta: aspetta che finisca quella in corso.")
+        raise Limite("È consentita una sola trascrizione per volta: attendere il completamento di quella in corso.")
 
 
 def controlla_libero(pool: ConnectionPool, utente: dict):
@@ -641,7 +641,7 @@ def _giro_fatto(detti: list[dict]) -> bool:
 def _un_giro_solo(detti: list[dict], testo: str):
     """Account «lavoro»: ogni testo si perfeziona una volta. Senza testo si può solo cominciare o riprovare."""
     if any(m["chi"] == "utente" for m in detti) if testo else bool(detti) and detti[-1]["chi"] == "claude":
-        raise Limite("Questo testo è già stato perfezionato: con questo account si può fare una volta sola.")
+        raise Limite("Il testo è già stato perfezionato: con questo account l'operazione è consentita una sola volta.")
 
 
 def chat_scrivi(pool: ConnectionPool, utente: dict, job_id, testo: str) -> bool | None:

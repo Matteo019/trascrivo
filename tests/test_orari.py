@@ -62,7 +62,7 @@ def test_di_notte_non_si_entra_ma_chi_e_dentro_resta(cfg, pool, utenti, caplog):
     assert c.get("/api/accessi").json()["aperti"] is False
 
     giusta = c.post("/api/accesso", json={"email": "anna@esempio.it", "password": PASSWORD})
-    assert giusta.status_code == 403 and "Riaprono alle" in giusta.json()["detail"] and not giusta.cookies
+    assert giusta.status_code == 403 and "Riapertura alle" in giusta.json()["detail"] and not giusta.cookies
     for _ in range(8):                                 # rifiutate prima della password: non contano come tentativi
         assert c.post("/api/accesso", json={"email": "anna@esempio.it", "password": "sbagliata"}).status_code == 403
     assert re.findall(r"accesso di notte rifiutato da (\S+)", caplog.text) == ["testclient"] * 9

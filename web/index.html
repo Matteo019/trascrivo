@@ -79,15 +79,15 @@
   </header>
 
   <section class="soglia" id="soglia-chiusa" hidden>
-    <h2>Chiuso di notte</h2>
-    <p>Si può entrare di nuovo alle <b id="riapre"></b>.</p>
+    <h2>Accesso temporaneamente chiuso</h2>
+    <p>L'accesso sarà nuovamente disponibile alle <b id="riapre"></b>.</p>
     <div class="notte" aria-hidden="true"><i id="notte-passata"></i></div>
     <p id="mancano" class="mancano"></p>
   </section>
 
   <section class="soglia" id="soglia-aperta">
     <h2 id="titolo-ingresso">Accedi</h2>
-    <p id="nota-ingresso">Si entra solo su invito.</p>
+    <p id="nota-ingresso">Accesso consentito esclusivamente su invito.</p>
     <p id="errore-ingresso" class="rifiuto" role="alert"></p>
 
     <form id="form-accesso">
@@ -115,10 +115,10 @@
         <button type="button" class="mostra" aria-label="Mostra le password">Mostra</button>
       </div>
       <div class="campo">
-        <label for="invito-ripeti">Ripeti la password</label>
+        <label for="invito-ripeti">Conferma password</label>
         <input id="invito-ripeti" type="password" name="ripeti" autocomplete="new-password" minlength="10" maxlength="256" enterkeyhint="go" required>
       </div>
-      <label class="con-casella"><input type="checkbox" name="accetto" class="casella" required> <span>Ho letto <a href="/privacy.html" target="_blank" rel="noopener">Privacy e termini</a> e accetto i termini d'uso. Caricherò solo registrazioni che ho il permesso di fare, avvisando le persone registrate, e ne rispondo io.</span></label>
+      <label class="con-casella"><input type="checkbox" name="accetto" class="casella" required> <span>Dichiaro di aver letto l'<a href="/privacy.html" target="_blank" rel="noopener">informativa privacy</a> e di accettare i <a href="/privacy.html#termini" target="_blank" rel="noopener">termini d'uso</a>. Mi impegno a caricare esclusivamente registrazioni autorizzate, informandone le persone registrate, e ne assumo la responsabilità.</span></label>
       <button type="submit" class="bottone primario">Crea account</button>
       <p class="maiuscole" role="status"></p>
     </form>
@@ -132,9 +132,9 @@
     <h1 id="saluto" class="saluto">Ciao</h1>
     <div class="sorgenti">
       <button type="button" id="registra" class="sorgente"><span class="testina"><svg class="icona" aria-hidden="true"><use href="#i-microfono"/></svg></span>Registra</button>
-      <button type="button" id="scegli" class="sorgente"><span class="testina"><svg class="icona" aria-hidden="true"><use href="#i-carica"/></svg></span>Scegli i file</button>
+      <button type="button" id="scegli" class="sorgente"><span class="testina"><svg class="icona" aria-hidden="true"><use href="#i-carica"/></svg></span>Carica file</button>
       <button type="button" id="pausa" class="bottone grande" aria-pressed="false" hidden><svg class="icona" aria-hidden="true"><use href="#i-pausa"/></svg><span>Pausa</span></button>
-      <button type="button" id="ferma" class="bottone grande primario" hidden><svg class="icona" aria-hidden="true"><use href="#i-ferma"/></svg>Ferma e trascrivi</button>
+      <button type="button" id="ferma" class="bottone grande primario" hidden><svg class="icona" aria-hidden="true"><use href="#i-ferma"/></svg>Termina e trascrivi</button>
       <input type="file" id="file" accept=".opus,.ogg,.mp3,.wav,.m4a,.webm,audio/*" multiple hidden>
     </div>
     <p id="contatore" class="contatore" role="timer" hidden></p>
@@ -150,9 +150,9 @@
       </fieldset>
     </div>
     <p id="limiti" class="limiti-file"></p>
-    <p class="limiti-file">L'audio si cancella appena la trascrizione è finita. <span id="dove-resta">Il testo resta
-      <span class="giorni"></span> giorni, o per sempre se lo conservi.</span> Rileggilo: qualche parola può essere sbagliata.</p>
-    <p class="limiti-file permesso"><b>Registra e carica solo se hai il permesso, e avvisa le persone registrate.</b> <a href="/privacy.html">Privacy e termini</a></p>
+    <p class="limiti-file">L'audio viene eliminato al termine della trascrizione. <span id="dove-resta">Il testo è conservato per
+      <span class="giorni"></span> giorni, salvo attivazione della conservazione senza scadenza.</span> La trascrizione può contenere errori: verificarne il contenuto.</p>
+    <p class="limiti-file permesso"><b>Sono ammesse solo registrazioni autorizzate, informandone le persone registrate.</b> <a href="/privacy.html">Privacy e termini</a></p>
   </div>
 </main>
 
@@ -165,7 +165,7 @@
   </div>
   <div id="niente-corso" class="vuoto pannello">
     <b>Nessun lavoro in corso</b>
-    <p>Registra o scegli un audio: qui vedi a che punto è.</p>
+    <p>Lo stato delle trascrizioni avviate è visualizzato in questa sezione.</p>
     <a class="bottone primario" href="#">Registra</a>
   </div>
 </main>
@@ -182,7 +182,7 @@
       </div>
       <div class="fila"><div id="filtro-progetti" class="pillole" role="group" aria-label="Mostra un progetto"></div></div>
       <div id="riga-elenco" class="riga-elenco" hidden>
-        <label class="scegli-tutti"><input type="checkbox" id="scegli-tutti" class="casella" aria-label="Scegli tutti i testi mostrati"><span id="conteggio" role="status"></span></label>
+        <label class="scegli-tutti"><input type="checkbox" id="scegli-tutti" class="casella" aria-label="Seleziona tutti i testi visualizzati"><span id="conteggio" role="status"></span></label>
         <label class="ordina">Ordina per
           <select id="ordina">
             <option value="recenti">Più recenti</option>
@@ -198,8 +198,8 @@
       <div class="spazio scorre"><ul id="testi" class="testi pannello" aria-label="Testi"></ul></div>
       <p id="nessun-testo" class="nessuno" role="status" hidden></p>
       <div id="raccolta-vuota" class="vuoto pannello" hidden>
-        <b>Ancora nessun testo</b>
-        <p>Le trascrizioni finite arrivano qui da sole.</p>
+        <b>Nessun testo disponibile</b>
+        <p>Le trascrizioni completate sono visualizzate in questa sezione.</p>
         <a class="bottone primario" href="#">Registra</a>
       </div>
   <div id="barra-scelta" class="barra-scelta" role="toolbar" aria-label="Testi scelti" hidden>
@@ -208,13 +208,13 @@
     <button type="button" id="scelta-conserva" class="bottone"></button>
     <button type="button" id="scelta-elimina" class="bottone"><svg class="icona" aria-hidden="true"><use href="#i-cestino"/></svg>Elimina</button>
     <button type="button" id="scelta-scarica" class="bottone primario"><svg class="icona" aria-hidden="true"><use href="#i-scarica"/></svg>Scarica</button>
-    <button type="button" id="scelta-niente" class="tondo" aria-label="Togli la scelta" title="Togli la scelta"><svg class="icona" aria-hidden="true"><use href="#i-chiudi"/></svg></button>
+    <button type="button" id="scelta-niente" class="tondo" aria-label="Annulla selezione" title="Annulla selezione"><svg class="icona" aria-hidden="true"><use href="#i-chiudi"/></svg></button>
   </div>
 </main>
 
 <div id="menu" class="menu" popover>
   <p id="menu-email"></p>
-  <button type="button" id="avvisi" aria-pressed="false"><span>Avvisami a fine lavoro</span><i class="spia" aria-hidden="true"></i></button>
+  <button type="button" id="avvisi" aria-pressed="false"><span>Notifica al termine</span><i class="spia" aria-hidden="true"></i></button>
   <button type="button" id="cambia-password">Cambia password</button>
   <a href="/privacy.html">Privacy e termini</a>
   <hr>
@@ -243,7 +243,7 @@
     </form>
     <button type="button" id="apri-trova" class="tondo" aria-label="Cerca nel testo" title="Cerca nel testo"><svg class="icona" aria-hidden="true"><use href="#i-cerca"/></svg></button>
   </header>
-  <h2 id="testa-correzione" hidden>Correggi il testo</h2>
+  <h2 id="testa-correzione" hidden>Modifica del testo</h2>
   <article class="foglio">
     <div id="onde-lettura" class="onde" aria-hidden="true" hidden></div>
     <p id="nota-testo" role="status"></p>
@@ -253,8 +253,8 @@
     <header><button type="button" id="chiudi-chat" class="tondo" aria-label="Torna al testo" title="Torna al testo"><svg class="icona" aria-hidden="true"><use href="#i-indietro"/></svg></button><h2>Claude Code</h2></header>
     <div class="chat-foglio" tabindex="0" role="region" aria-label="Messaggi"><div id="chat-testi" aria-live="polite"></div></div>
     <form id="form-chat">
-      <textarea id="chat-scrivi" rows="2" maxlength="4000" aria-label="Scrivi a Claude" placeholder="Rispondi, o chiedi una modifica" enterkeyhint="send"></textarea>
-      <button type="submit" id="chat-manda" class="tondo" aria-label="Manda" title="Manda"><svg class="icona" aria-hidden="true"><use href="#i-manda"/></svg></button>
+      <textarea id="chat-scrivi" rows="2" maxlength="4000" aria-label="Scrivi a Claude" placeholder="Rispondere o richiedere una modifica" enterkeyhint="send"></textarea>
+      <button type="submit" id="chat-manda" class="tondo" aria-label="Invia" title="Invia"><svg class="icona" aria-hidden="true"><use href="#i-manda"/></svg></button>
     </form>
   </aside>
   <footer class="barra-lettura">
@@ -267,7 +267,7 @@
       <button type="button" id="altro" class="bottone"><svg class="icona" aria-hidden="true"><use href="#i-altro"/></svg>Altro</button>
     </div>
     <div class="azioni" id="azioni-correzione" hidden>
-      <button type="button" id="annulla-correzione" class="bottone"><svg class="icona" aria-hidden="true"><use href="#i-chiudi"/></svg>Lascia com'era</button>
+      <button type="button" id="annulla-correzione" class="bottone"><svg class="icona" aria-hidden="true"><use href="#i-chiudi"/></svg>Annulla modifiche</button>
       <button type="button" id="salva-correzione" class="bottone primario"><svg class="icona" aria-hidden="true"><use href="#i-spunta"/></svg>Salva</button>
     </div>
     <div class="azioni" id="azioni-diretta" hidden>
@@ -291,14 +291,14 @@
     <div class="spazio"><ul id="admin-utenti" class="lavori pannello"></ul></div>
   </section>
   <section id="scheda-coda" class="scheda" aria-label="Coda" hidden>
-    <p>I lavori di tutti, da ieri a oggi. Chi ha la priorità più alta passa prima: tu parti da 10, gli altri da 0.</p>
+    <p>Lavori di tutti gli utenti nelle ultime 24 ore. Precedenza alla priorità più alta: amministratore 10, altri utenti 0.</p>
     <div class="spazio"><ul id="admin-coda" class="lavori pannello"></ul></div>
   </section>
   <section id="scheda-inviti" class="scheda" aria-label="Inviti" hidden>
     <form id="form-nuovo-invito" class="modulo-invito">
-      <label>Email di chi vuoi invitare <input type="email" name="email" autocomplete="off" maxlength="320" required></label>
-      <button type="submit" class="bottone primario">Crea il link</button>
-      <label class="con-casella"><input type="checkbox" name="lavoro" class="casella"> <span><b>Modalità privata, solo per i tuoi account</b>: usa il tuo Claude. Tutto si cancella dopo 24 ore, niente Drive, un file alla volta, un solo perfezionamento con Claude per testo</span></label>
+      <label>Email del destinatario <input type="email" name="email" autocomplete="off" maxlength="320" required></label>
+      <button type="submit" class="bottone primario">Genera link</button>
+      <label class="con-casella"><input type="checkbox" name="lavoro" class="casella"> <span><b>Modalità privata, riservata agli account del titolare</b>: utilizza l'abbonamento Claude del titolare. Eliminazione dopo 24 ore, senza Drive, un file per volta, un solo perfezionamento per testo</span></label>
     </form>
     <div id="link-invito" class="avviso-invito" role="status" hidden></div>
     <div class="spazio"><ul id="admin-inviti" class="lavori pannello"></ul></div>
@@ -307,11 +307,11 @@
 
 <dialog id="dialogo-limiti" class="dialogo" aria-labelledby="limiti-titolo">
   <h2 id="limiti-titolo"></h2>
-  <p>Lascia vuoto per usare i limiti normali.</p>
+  <p>Lasciare vuoto per applicare i limiti predefiniti.</p>
   <form id="form-limiti">
-    <label>MB per file <input type="number" name="max_mb" min="1" max="100000" placeholder="normale"></label>
-    <label>Minuti per file <input type="number" name="max_minuti" min="1" max="100000" placeholder="normale"></label>
-    <label>File al giorno <input type="number" name="max_job_giorno" min="1" max="100000" placeholder="normale"></label>
+    <label>MB per file <input type="number" name="max_mb" min="1" max="100000" placeholder="predefinito"></label>
+    <label>Minuti per file <input type="number" name="max_minuti" min="1" max="100000" placeholder="predefinito"></label>
+    <label>File al giorno <input type="number" name="max_job_giorno" min="1" max="100000" placeholder="predefinito"></label>
     <div class="azioni">
       <button type="button" class="bottone" id="chiudi-limiti">Annulla</button>
       <button type="submit" class="bottone primario">Salva</button>
@@ -327,7 +327,7 @@
     <button type="button" id="prolunga" class="bottone"></button>
   </div>
   <label class="progetto-testo">Progetto <select id="progetto-testo"></select></label>
-  <form method="dialog" class="azioni"><button class="bottone primario">Fatto</button></form>
+  <form method="dialog" class="azioni"><button class="bottone primario">Chiudi</button></form>
 </dialog>
 
 <dialog id="dialogo-scarica" class="dialogo" aria-labelledby="scarica-titolo">
@@ -340,7 +340,7 @@
   <h2 id="sposta-titolo"></h2>
   <ul id="sposta-dove" class="formati"></ul>
   <form id="form-sposta" class="in-riga">
-    <label>In un progetto nuovo <input name="nome" maxlength="100" autocomplete="off" enterkeyhint="done" required></label>
+    <label>Nuovo progetto <input name="nome" maxlength="100" autocomplete="off" enterkeyhint="done" required></label>
     <button type="submit" class="bottone">Crea e sposta</button>
   </form>
   <p class="errore" id="errore-sposta" role="alert"></p>
@@ -349,10 +349,10 @@
 
 <dialog id="dialogo-progetti" class="dialogo largo" aria-labelledby="progetti-titolo">
   <h2 id="progetti-titolo">Progetti e glossari</h2>
-  <p>Un progetto tiene insieme i testi della stessa cosa, per esempio un corso o un cliente. Nel glossario metti i nomi e
-    i termini difficili da scrivere giusti, uno per riga o separati da virgola: al massimo circa 500 caratteri.
-    <span id="glossari-automatico" hidden>Con «Automatico» si usano tutti insieme, e Claude aggiunge da solo i termini che trova nei tuoi testi.</span></p>
-  <label>Quale <select id="quale-progetto"></select></label>
+  <p>Un progetto raggruppa i testi relativi allo stesso argomento, ad esempio un corso o un cliente. Il glossario contiene
+    nomi e termini tecnici da riconoscere, uno per riga o separati da virgola, fino a circa 500 caratteri.
+    <span id="glossari-automatico" hidden>Con «Automatico» sono utilizzati tutti i glossari, integrati da Claude con i termini rilevati nei testi.</span></p>
+  <label>Progetto da modificare <select id="quale-progetto"></select></label>
   <ul id="elenco-progetti"></ul>
   <form id="form-progetto" class="progetto">
     <h3>Nuovo progetto</h3>
@@ -382,9 +382,9 @@
 
 <dialog id="dialogo-termini" class="dialogo" aria-labelledby="termini-titolo">
   <h2 id="termini-titolo">Privacy e termini</h2>
-  <p>Prima di continuare, leggili e accettali. I tuoi testi restano dove sono.</p>
+  <p>Per proseguire è necessario prendere visione dell'informativa e accettare i termini d'uso. I testi salvati non subiscono modifiche.</p>
   <form id="form-termini">
-    <label class="con-casella"><input type="checkbox" name="accetto" class="casella" required> <span>Ho letto <a href="/privacy.html" target="_blank" rel="noopener">Privacy e termini</a> e accetto i termini d'uso. Caricherò solo registrazioni che ho il permesso di fare, avvisando le persone registrate, e ne rispondo io.</span></label>
+    <label class="con-casella"><input type="checkbox" name="accetto" class="casella" required> <span>Dichiaro di aver letto l'<a href="/privacy.html" target="_blank" rel="noopener">informativa privacy</a> e di accettare i <a href="/privacy.html#termini" target="_blank" rel="noopener">termini d'uso</a>. Mi impegno a caricare esclusivamente registrazioni autorizzate, informandone le persone registrate, e ne assumo la responsabilità.</span></label>
     <p class="errore" id="errore-termini" role="alert"></p>
     <div class="azioni">
       <button type="button" class="bottone" id="rifiuta-termini">Esci</button>
@@ -402,7 +402,7 @@
   </form>
 </dialog>
 
-<div id="lascia" class="lascia" aria-hidden="true" hidden><p>Lascia qui <small>gli audio da trascrivere</small></p></div>
+<div id="lascia" class="lascia" aria-hidden="true" hidden><p>Rilasciare qui <small>i file audio da trascrivere</small></p></div>
 <div id="messaggio" class="messaggio" role="status"></div>
 </body>
 </html>

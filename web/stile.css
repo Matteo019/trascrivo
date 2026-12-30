@@ -200,9 +200,7 @@ html:has(.legale) { overflow: auto; }
 .legale header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 32px; }
 .legale h1 { font-size: 34px; font-weight: 800; }
 .legale h1 + p { margin-top: 6px; color: var(--scritta-2); }
-.legale section { margin-top: 24px; padding: 22px 24px; }
 .legale h2 { margin-top: 48px; font-size: 26px; }
-.legale section h2 { margin-top: 0; font-size: 20px; }
 .legale h3 { margin-top: 26px; font-size: 18px; color: var(--verde-scritto); }
 .legale :is(h3, h2, dl, ul, p) + :is(p, ul, dl) { margin-top: 10px; }
 .legale ul { padding-left: 1.2em; list-style: disc; }

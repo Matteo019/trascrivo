@@ -47,8 +47,8 @@ function riga(j) {
   const nome = titoloDi(j), perc = percento(j);
   const titolo = attivo(j) ? el("a", { class: "titolo", href: `#testo=${j.id}`, "data-azione": "apri" }, nome) : el("span", { class: "titolo" }, nome);
   const stato = {
-    in_coda: () => el("b", {}, j.davanti ? `in coda, ${j.davanti} prima di te` : "in coda, è il prossimo"),
-    in_elaborazione: () => el("b", {}, "in ascolto, il testo compare man mano"),
+    in_coda: () => el("b", {}, j.davanti ? `in coda, posizione ${j.davanti + 1}` : "in coda, posizione 1"),
+    in_elaborazione: () => el("b", {}, "in elaborazione, testo parziale disponibile"),
     errore: () => el("span", { class: "urgente" }, j.errore || "non riuscita"),
     annullato: () => "annullata",
   }[j.stato]();
@@ -70,7 +70,7 @@ function riga(j) {
 
 // true se è andata: la usa anche la pagina di lettura
 export async function annulla(j) {
-  if (!await chiedi(`Annullare «${titoloDi(j)}»?`, "L'audio viene cancellato e la trascrizione si ferma.", "Ferma la trascrizione")) return false;
+  if (!await chiedi(`Annullare «${titoloDi(j)}»?`, "La trascrizione verrà interrotta e l'audio eliminato.", "Interrompi trascrizione")) return false;
   return togli(j, true);
 }
 

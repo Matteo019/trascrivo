@@ -32,13 +32,13 @@ export async function apriLettura(id, cercate = "", cosa = "") {
   }
   chiudiLettura();
   const questa = apertura;
-  $("nota-testo").textContent = "Carico il testo…";
+  $("nota-testo").textContent = "Caricamento in corso…";
   let metadati, contenuto;
   try {
     const url = `/api/job/${encodeURIComponent(id)}`;
     [metadati, contenuto] = await Promise.all([api("GET", url), api("GET", `${url}/righe`)]);
   } catch (e) {
-    if (questa === apertura) $("nota-testo").textContent = e.message === "Non trovato." ? "Questo testo non c'è più: è scaduto o è stato eliminato." : e.message;
+    if (questa === apertura) $("nota-testo").textContent = e.message === "Non trovato." ? "Il testo non è più disponibile: è scaduto o è stato eliminato." : e.message;
     return;
   }
   if (questa !== apertura) return;              // nel frattempo si è andati altrove
@@ -56,9 +56,9 @@ export async function apriLettura(id, cercate = "", cosa = "") {
 
 const conRiassunto = () => sessione.io?.agente && job?.stato === "completato" && (job.sul_drive || sessione.io.lavoro);
 const IN_ARRIVO = ["da_fare", "in_corso"];
-const SENZA = { da_fare: "Il riassunto arriva da solo tra poco.", in_corso: "Claude sta scrivendo il riassunto…",
-  saltato: "Testo troppo corto per il riassunto automatico. Se lo vuoi lo stesso, premi Claude Code.",
-  errore: "Il riassunto non è riuscito. Premi Claude Code per riprovare." };
+const SENZA = { da_fare: "Il riassunto sarà disponibile a breve.", in_corso: "Elaborazione del riassunto in corso…",
+  saltato: "Testo troppo breve per il riassunto automatico. Per richiederlo, selezionare «Claude Code».",
+  errore: "Elaborazione del riassunto non riuscita. Selezionare «Claude Code» per riprovare." };
 
 async function guarda(cosa) {
   const questa = apertura;
@@ -152,11 +152,11 @@ function scriviTestata() {
   if (document.activeElement !== $("titolo")) $("titolo").textContent = job.titolo;
   $("dettagli").textContent = [data(job.creato_il), minuti(job.durata_s), LINGUE[job.lingua],
     fatto && (job.testo_scade_il ? giorniRimasti(job.testo_scade_il).testo : job.sul_drive ? "sul Drive" : "conservato"), fatto && parole(testoIntero().match(/\S+/g)?.length ?? 0)].filter(Boolean).join(" · ");
-  $("nota-testo").textContent = job.stato === "in_coda" ? "In coda. Il testo compare qui mentre viene scritto."
-    : inCorso ? `In ascolto: ${percento(job)}% di ${minuti(job.durata_s)}. Il testo compare qui man mano.`
-    : vede === "riassunto" ? (riassunto.testo ? "" : SENZA[riassunto.stato] ?? "Non c'è ancora un riassunto. Premi Claude Code per farlo.")
+  $("nota-testo").textContent = job.stato === "in_coda" ? "In coda. Il testo sarà visualizzato durante l'elaborazione."
+    : inCorso ? `Elaborazione in corso: ${percento(job)}% di ${minuti(job.durata_s)}. Il testo visualizzato è parziale.`
+    : vede === "riassunto" ? (riassunto.testo ? "" : SENZA[riassunto.stato] ?? "Riassunto non disponibile. Selezionare «Claude Code» per generarlo.")
     : job.stato === "errore" ? job.errore : job.stato === "annullato" ? "Trascrizione annullata."
-    : righe.length ? "" : "Whisper non ha sentito nessuna voce in questo audio.";
+    : righe.length ? "" : "Nessuna voce rilevata nel file audio.";
   if (fatto) scriviCustodia();
 }
 
@@ -164,12 +164,12 @@ function scriviTestata() {
 function scriviCustodia() {
   riempi($("progetto-testo"), job.progetto_id ?? "");
   const giorni = sessione.io.conservazione_giorni, rimasti = job.testo_scade_il && giorniRimasti(job.testo_scade_il);
-  $("scadenza").textContent = job.sul_drive ? "È un file del tuo Drive: resta lì finché non lo elimini." : !rimasti ? "Conservato: resta finché non lo elimini tu."
-    : `Si cancella da solo ${giorno(job.testo_scade_il)}, tra ${rimasti.giorni > 1 ? `${rimasti.giorni} giorni` : "meno di un giorno"}.`;
-  $("conserva").replaceChildren(icona(rimasti ? "chiuso" : "aperto"), rimasti ? "Conserva" : `Fai scadere tra ${giorni} giorni`);
+  $("scadenza").textContent = job.sul_drive ? "File salvato nel Drive personale fino alla sua eliminazione." : !rimasti ? "Conservato senza scadenza, fino alla sua eliminazione."
+    : `Eliminazione automatica: ${giorno(job.testo_scade_il)}, tra ${rimasti.giorni > 1 ? `${rimasti.giorni} giorni` : "meno di un giorno"}.`;
+  $("conserva").replaceChildren(icona(rimasti ? "chiuso" : "aperto"), rimasti ? "Conserva" : `Ripristina scadenza: ${giorni} giorni`);
   $("conserva").hidden = sessione.io.drive || sessione.io.lavoro;
   $("prolunga").hidden = sessione.io.drive || sessione.io.lavoro || !rimasti || rimasti.giorni >= giorni;
-  $("prolunga").textContent = `Tieni altri ${giorni} giorni`;
+  $("prolunga").textContent = `Proroga di ${giorni} giorni`;
 }
 
 // --- testo -----------------------------------------------------------------------------------
@@ -260,8 +260,8 @@ const testoIntero = () => vede === "riassunto" ? riassunto.testo : righe.reduce(
 $("copia").addEventListener("click", async () => {
   try {
     await navigator.clipboard.writeText(testoIntero());
-    messaggio(vede === "riassunto" ? "Riassunto copiato." : "Testo copiato, senza i tempi.");
-  } catch { messaggio("Il browser non permette di copiare: usa Scarica."); }
+    messaggio(vede === "riassunto" ? "Riassunto copiato." : "Testo copiato senza riferimenti temporali.");
+  } catch { messaggio("Copia non consentita dal browser: utilizzare «Scarica»."); }
 });
 $("scarica").addEventListener("click", () => {
   if (vede === "testo") apriScarica(job);
@@ -301,7 +301,7 @@ function mostraTrovato(cercando) {
     CSS.highlights.set("trovati", new Highlight(...intervalli));
     CSS.highlights.set("attuale", new Highlight(...intervalli.slice(attuale, attuale + 1)));
   }
-  $("trovati").textContent = !cercando ? "" : intervalli.length ? `${attuale + 1} di ${intervalli.length}${intervalli.length < MASSIMI ? "" : "+"}` : "niente";
+  $("trovati").textContent = !cercando ? "" : intervalli.length ? `${attuale + 1} di ${intervalli.length}${intervalli.length < MASSIMI ? "" : "+"}` : "nessuno";
   $("trova-prima").hidden = $("trova-dopo").hidden = intervalli.length < 2;
   if (attuale < 0) return;
   porta(intervalli[attuale]);
@@ -362,7 +362,7 @@ function modo(correzione) {
 $("correggi").addEventListener("click", () => { chiudiRicerca(); modo(true); });
 
 $("annulla-correzione").addEventListener("click", async () => {
-  if (!correzioniAperte() || await chiedi("Lasciare le correzioni?", "Il testo torna com'era prima.", "Lasciale")) modo(false);
+  if (!correzioniAperte() || await chiedi("Abbandonare le modifiche?", "Il testo tornerà alla versione precedente.", "Abbandona")) modo(false);
 });
 
 $("salva-correzione").addEventListener("click", salva);
@@ -371,7 +371,7 @@ async function salva() {
   try {
     prendi(await api("PUT", `/api/job/${job.id}/testo`, { versione, ...corretto() }));
     modo(false);
-    messaggio("Correzioni salvate.");
+    messaggio("Modifiche salvate.");
   } catch (e) { messaggio(e.message); }
   $("salva-correzione").disabled = false;
 }

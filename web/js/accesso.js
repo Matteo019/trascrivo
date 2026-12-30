@@ -34,19 +34,19 @@ export async function mostraIngresso(entrato, invito = null) {
   riuscito = entrato;
   token = invito;
   pulisci();
-  let nota = "Si entra solo su invito.";
+  let nota = "Accesso consentito esclusivamente su invito.";
   if (token) {
     try {
       const { email, termini } = await api("GET", `/api/invito/${encodeURIComponent(token)}`);
       versione = termini;
-      nota = `Invito per ${email}. Scegli una password e il tuo account è pronto.`;
+      nota = `Invito destinato a ${email}. Impostare una password per completare la registrazione.`;
     } catch (e) {
       errore.textContent = e.message;
       token = null;
     }
   }
   const conInvito = Boolean(token);
-  $("titolo-ingresso").textContent = conInvito ? "Crea il tuo account" : "Accedi";
+  $("titolo-ingresso").textContent = conInvito ? "Creazione dell'account" : "Accedi";
   $("nota-ingresso").textContent = nota;
   $("form-accesso").hidden = conInvito;
   $("form-invito").hidden = !conInvito;
@@ -94,7 +94,7 @@ $("form-invito").addEventListener("submit", (ev) => {
   ev.preventDefault();
   const f = new FormData(ev.target);
   prova(ev.target, async () => {
-    if (f.get("password") !== f.get("ripeti")) throw new Error("Le due password sono diverse.");
+    if (f.get("password") !== f.get("ripeti")) throw new Error("Le password inserite non coincidono.");
     await api("POST", `/api/invito/${encodeURIComponent(token)}`, { nome: f.get("nome"), password: f.get("password"), termini: versione });
   });
 });
@@ -116,7 +116,7 @@ for (const modulo of [...moduli, $("form-password")]) {
   const avviso = modulo.querySelector("[role=status]");
   const guarda = (e) => {
     const attive = e.target.autocomplete?.endsWith("-password") && e.getModifierState?.("CapsLock");
-    avviso.textContent = attive ? "Il Bloc Maiusc è attivo." : "";
+    avviso.textContent = attive ? "Bloc Maiusc attivo." : "";
   };
   for (const evento of ["keydown", "keyup", "click"]) modulo.addEventListener(evento, guarda);
   modulo.addEventListener("focusout", () => { avviso.textContent = ""; });

@@ -8,9 +8,9 @@ self.addEventListener("push", (ev) => ev.waitUntil((async () => {
     const r = await fetch("/api/avvisi/ultimo", { credentials: "same-origin" });
     if (r.ok) ultimo = await r.json();
   } catch { /* senza rete o senza sessione si avvisa lo stesso */ }
-  const testo = { completato: "La trascrizione è pronta. Tocca per leggerla.", errore: "Una trascrizione non è riuscita." }[ultimo?.stato];
+  const testo = { completato: "Trascrizione completata. Toccare per visualizzarla.", errore: "Trascrizione non riuscita." }[ultimo?.stato];
   await self.registration.showNotification("Trascrivo", {
-    body: testo ?? "Una trascrizione è finita.", icon: "/icone/icona-192.png?v=2", tag: "fine", renotify: true,
+    body: testo ?? "Trascrizione terminata.", icon: "/icone/icona-192.png?v=2", tag: "fine", renotify: true,
     data: ultimo?.stato === "completato" ? `#testo=${ultimo.id}` : "#corso",
   });
 })()));

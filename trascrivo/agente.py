@@ -33,12 +33,12 @@ TERMINI_MAX = 10                 # che un testo può aggiungere al glossario del
 GLOSSARIO_MAX = 5000             # caratteri, come nella pagina
 TERMINE = re.compile(r"\w[\w .+#&/'-]{1,39}")     # niente virgole, che separano, né [?]
 VARIE = "Varie"
-NON_ORA = "Claude non è disponibile adesso. Riprova tra un po'."
+NON_ORA = "Claude non è al momento disponibile. Riprovare più tardi."
 SERVE_ACCESSO = "L'accesso a Claude è scaduto: va rinnovato sul server."
-NON_RIUSCITO = "Non ci sono riuscito. Riprova."
-DRIVE_FERMO = "Il Drive non risponde. Riprova tra poco."
-CAMBIATO = ("Mentre lavoravo il riassunto è cambiato sul Drive, quindi non l'ho toccato. "
-            "Riprova: riparto da quello nuovo.")
+NON_RIUSCITO = "Operazione non riuscita. Riprovare."
+DRIVE_FERMO = "Drive non raggiungibile. Riprovare tra qualche minuto."
+CAMBIATO = ("Il riassunto è stato modificato sul Drive durante l'elaborazione e non è stato sovrascritto. "
+            "Riprovare: verrà utilizzata la versione aggiornata.")
 
 
 def _cartella(dati: dict, se_ignota: str = "") -> str:
@@ -179,7 +179,7 @@ class Agente:
         domande = [d.strip() for d in dati["domande"] if d.strip()][:5]
         testo = "\n\n".join(filter(None, (dati["messaggio"].strip(),
                                           "\n".join(f"{n}. {d}" for n, d in enumerate(domande, 1)))))
-        return testo or "Tutto chiaro, non ho domande.", None, uso
+        return testo or "Nessun chiarimento necessario.", None, uso
 
     # --- ciclo ------------------------------------------------------------------
 

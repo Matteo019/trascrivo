@@ -59,7 +59,7 @@ async function vai() {
     if (location.hash === percorso) return;
     const verso = location.hash;
     history.replaceState(null, "", percorso);
-    if (!await chiedi("Lasciare le correzioni?", "Quello che hai cambiato non è ancora salvato.", "Lasciale")) return;
+    if (!await chiedi("Abbandonare le modifiche?", "Le modifiche non sono state salvate.", "Abbandona")) return;
     history.replaceState(null, "", verso || "/");
     chiudiLettura();
   }
@@ -95,10 +95,10 @@ async function entra() {
   $("apri-admin").hidden = ruolo !== "admin";
   document.querySelector(`[name=lingua][value=${lingua_predefinita}]`).checked = true;
   for (const g of document.querySelectorAll(".giorni")) g.textContent = conservazione_giorni;
-  if (sessione.io.drive) $("dove-resta").textContent = "Il testo è un file del tuo Drive e resta finché non lo elimini.";
-  if (sessione.io.lavoro) $("dove-resta").textContent = "Testo, riassunto e chat si cancellano da soli dopo 24 ore: scarica quello che ti serve.";
-  $("limiti").textContent = (matchMedia("(pointer: fine)").matches ? "Puoi anche trascinarli qui. " : "") +
-    `File opus, ogg, mp3, wav, m4a e webm, fino a ${l.max_mb} MB e ${l.max_minuti} minuti l'uno, ${l.max_job_giorno} al giorno${sessione.io.lavoro ? ", uno alla volta" : ""}.`;
+  if (sessione.io.drive) $("dove-resta").textContent = "Il testo è salvato nel Drive personale fino alla sua eliminazione.";
+  if (sessione.io.lavoro) $("dove-resta").textContent = "Testo, riassunto e chat vengono eliminati automaticamente dopo 24 ore: scaricare i contenuti di interesse.";
+  $("limiti").textContent = (matchMedia("(pointer: fine)").matches ? "È possibile trascinare i file nella pagina. " : "") +
+    `Formati ammessi: opus, ogg, mp3, wav, m4a e webm. Limiti: ${l.max_mb} MB e ${l.max_minuti} minuti per file, ${l.max_job_giorno} file al giorno${sessione.io.lavoro ? ", uno per volta" : ""}.`;
   if (sessione.io.da_accettare) await termini();
   await caricaProgetti();
   if (location.hash.startsWith("#invito=")) history.replaceState(null, "", "/");       // il token non resta nell'indirizzo
@@ -106,7 +106,7 @@ async function entra() {
   lasciaIngresso();
   riprendiAvvisi();
   navigator.serviceWorker?.register("sw.js").catch(() => {});        // anche senza avvisi: serve a «Condividi»
-  prendiCondivisi().catch(() => messaggio("L'audio condiviso non si è aperto. Sceglilo da «Scegli i file»."));
+  prendiCondivisi().catch(() => messaggio("Impossibile aprire l'audio condiviso. Selezionarlo da «Carica file»."));
   prossimo();                    // i file rimasti in attesa quando la sessione è scaduta ripartono
 }
 
@@ -153,11 +153,11 @@ document.addEventListener("scollegato", () => { if (sessione.io) esci(); });
 $("esci").addEventListener("click", async () => {
   $("menu").hidePopover();
   const aperto = staRegistrando() || caricamentiAperti() || correzioniAperte();
-  if (!await chiedi("Uscire dall'account?", aperto ? "Quello che non hai ancora caricato o salvato andrebbe perso."
-    : "Per rientrare servono email e password. Su questo dispositivo non arrivano più avvisi.", "Esci")) return;
+  if (!await chiedi("Uscire dall'account?", aperto ? "I contenuti non ancora caricati o salvati andranno persi."
+    : "Per accedere nuovamente saranno necessarie email e password. Le notifiche su questo dispositivo verranno disattivate.", "Esci")) return;
   await svuotaCestino();
   // se il server non ha chiuso la sessione, mostrare il modulo di accesso farebbe credere di essere usciti
-  try { await api("POST", "/api/uscita"); } catch (e) { messaggio(`Non sei ancora uscito. ${e.message}`); return; }
+  try { await api("POST", "/api/uscita"); } catch (e) { messaggio(`Disconnessione non riuscita. ${e.message}`); return; }
   localStorage.removeItem("collegato");
   await window.caches?.delete("condivisi");
   lasciaStare = true;
@@ -192,7 +192,7 @@ $("form-password").addEventListener("submit", async (ev) => {
   try {
     await api("POST", "/api/password", { attuale: f.get("attuale"), nuova: f.get("nuova") });
     $("dialogo-account").close();
-    messaggio("Password cambiata. Sugli altri dispositivi bisogna rientrare.");
+    messaggio("Password modificata. Sugli altri dispositivi è necessario effettuare nuovamente l'accesso.");
   } catch (e) { $("errore-password").textContent = e.message; }
 });
 

@@ -6,8 +6,8 @@ const FORMATI = [
   ["PDF", ".pdf", "pdf"],
   ["Markdown", ".md", "md"],
   ["Word", ".docx", "docx"],
-  ["Testo con i tempi", ".txt", "txt"],
-  ["Testo senza tempi", ".txt", "txt&tempi=0"],
+  ["Testo con riferimenti temporali", ".txt", "txt"],
+  ["Testo senza riferimenti temporali", ".txt", "txt&tempi=0"],
   ["Sottotitoli", ".srt", "srt"],
   ["Sottotitoli per il web", ".vtt", "vtt"],
 ];
@@ -29,13 +29,13 @@ export function apriScaricaRiassunto(t) {
 }
 
 export function apriScaricaInsieme(lista) {
-  mostra(`Scarica ${testiInTutto(lista.length)}`, [["Con i tempi", true], ["Senza tempi", false]].map(([nome, tempi]) =>
+  mostra(`Scarica ${testiInTutto(lista.length)}`, [["Con riferimenti temporali", true], ["Senza riferimenti temporali", false]].map(([nome, tempi]) =>
     el("button", { type: "button", onclick: () => zip(lista, tempi) }, el("span", {}, nome), el("b", {}, ".zip"))));
 }
 
 async function zip(lista, tempi) {
   $("dialogo-scarica").close();
-  messaggio("Preparo lo .zip…", null, null, 60000);
+  messaggio("Preparazione dell'archivio .zip in corso…", null, null, 60000);
   try {
     const file = URL.createObjectURL(await api("POST", "/api/testi/scarica", { ids: lista.map((t) => t.id), tempi }));
     el("a", { href: file, download: `testi ${new Date().toLocaleDateString("sv")}.zip` }).click();
