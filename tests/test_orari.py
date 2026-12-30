@@ -7,7 +7,7 @@ import pytest
 from conftest import PASSWORD, Cliente, con_cfg, crea_utente
 from fastapi.testclient import TestClient
 
-from trascrivo import config, orari, repo, sicurezza
+from trascrivo import config, orari, repo, sicurezza, termini
 from trascrivo.app import crea_app
 
 NOTTE = (0, 9)
@@ -71,7 +71,7 @@ def test_di_notte_non_si_entra_ma_chi_e_dentro_resta(cfg, pool, utenti, caplog):
     token = sicurezza.nuovo_token()
     repo.crea_invito(pool, repo.utente_per_email(pool, "admin@esempio.it"), sicurezza.impronta(token), "nuova@esempio.it", "user", 7)
     assert c.get(f"/api/invito/{token}").status_code == 200
-    assert c.post(f"/api/invito/{token}", json={"nome": "N", "password": PASSWORD}).status_code == 403
+    assert c.post(f"/api/invito/{token}", json={"termini": termini.VERSIONE, "nome": "N", "password": PASSWORD}).status_code == 403
 
     # la sessione aperta di giorno vale anche di notte: stesso cookie, applicazione chiusa ai nuovi
     dentro = TestClient(chiusa, cookies=dict(utenti["anna"].http.cookies))
@@ -82,7 +82,7 @@ def test_di_notte_non_si_entra_ma_chi_e_dentro_resta(cfg, pool, utenti, caplog):
 
     # di giorno l'invito è ancora buono, e nessuno è rimasto bloccato per i tentativi della notte
     aperta = crea_app(con_cfg(cfg, accessi_chiusi=((ora + 2) % 24, (ora + 3) % 24)), pool)
-    assert TestClient(aperta).post(f"/api/invito/{token}", json={"nome": "N", "password": PASSWORD}).status_code == 200
+    assert TestClient(aperta).post(f"/api/invito/{token}", json={"termini": termini.VERSIONE, "nome": "N", "password": PASSWORD}).status_code == 200
     assert Cliente(aperta, "anna@esempio.it").get("/api/accessi").json() == {"aperti": True}
 
 

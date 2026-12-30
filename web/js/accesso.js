@@ -3,6 +3,7 @@
 import { $, api } from "./comune.js";
 
 const errore = $("errore-ingresso"), moduli = [$("form-accesso"), $("form-invito")];
+let versione = "";                            // di «Privacy e termini», quella che si sta accettando
 let token = null;                             // invito aperto dal link
 let riuscito = () => {};
 
@@ -36,7 +37,8 @@ export async function mostraIngresso(entrato, invito = null) {
   let nota = "Si entra solo su invito.";
   if (token) {
     try {
-      const { email } = await api("GET", `/api/invito/${encodeURIComponent(token)}`);
+      const { email, termini } = await api("GET", `/api/invito/${encodeURIComponent(token)}`);
+      versione = termini;
       nota = `Invito per ${email}. Scegli una password e il tuo account è pronto.`;
     } catch (e) {
       errore.textContent = e.message;
@@ -93,7 +95,7 @@ $("form-invito").addEventListener("submit", (ev) => {
   const f = new FormData(ev.target);
   prova(ev.target, async () => {
     if (f.get("password") !== f.get("ripeti")) throw new Error("Le due password sono diverse.");
-    await api("POST", `/api/invito/${encodeURIComponent(token)}`, { nome: f.get("nome"), password: f.get("password") });
+    await api("POST", `/api/invito/${encodeURIComponent(token)}`, { nome: f.get("nome"), password: f.get("password"), termini: versione });
   });
 });
 

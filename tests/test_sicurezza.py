@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from conftest import HASHER_VERO, PASSWORD, con_cfg
 from fastapi.testclient import TestClient
 
-from trascrivo import repo, sicurezza
+from trascrivo import repo, sicurezza, termini
 from trascrivo.app import crea_app
 
 
@@ -92,12 +92,12 @@ def test_invito_crea_account_una_volta_sola(app, utenti):
     token = crea_invito(utenti)
     nuovo = TestClient(app)
     assert nuovo.get(f"/api/invito/{token}").json()["email"] == "carla@esempio.it"
-    r = nuovo.post(f"/api/invito/{token}", json={"nome": "Carla", "password": "una-password-lunga"})
+    r = nuovo.post(f"/api/invito/{token}", json={"termini": termini.VERSIONE, "nome": "Carla", "password": "una-password-lunga"})
     assert r.status_code == 200
     io = nuovo.get("/api/io").json()                  # già collegata
     assert io["email"] == "carla@esempio.it" and io["ruolo"] == "user"
     # secondo uso dello stesso link: rifiutato
-    assert TestClient(app).post(f"/api/invito/{token}", json={"password": "altra-password-lunga"}).status_code == 404
+    assert TestClient(app).post(f"/api/invito/{token}", json={"termini": termini.VERSIONE, "password": "altra-password-lunga"}).status_code == 404
     assert TestClient(app).get(f"/api/invito/{token}").status_code == 404
 
 
@@ -105,13 +105,13 @@ def test_invito_scaduto_o_inventato(app, utenti, pool):
     token = crea_invito(utenti)
     with pool.connection() as c:
         c.execute("UPDATE inviti SET scade_il = now() - interval '1 minute'")
-    assert TestClient(app).post(f"/api/invito/{token}", json={"password": "una-password-lunga"}).status_code == 404
+    assert TestClient(app).post(f"/api/invito/{token}", json={"termini": termini.VERSIONE, "password": "una-password-lunga"}).status_code == 404
     assert TestClient(app).get("/api/invito/token-inventato").status_code == 404
 
 
 def test_invito_password_corta(app, utenti):
     token = crea_invito(utenti)
-    assert TestClient(app).post(f"/api/invito/{token}", json={"password": "corta"}).status_code == 400
+    assert TestClient(app).post(f"/api/invito/{token}", json={"termini": termini.VERSIONE, "password": "corta"}).status_code == 400
     assert TestClient(app).get(f"/api/invito/{token}").status_code == 200     # non consumato
 
 
@@ -216,7 +216,7 @@ def test_poche_password_alla_volta(monkeypatch):
 
 def test_invito_inventato_senza_lavoro(app, monkeypatch):
     monkeypatch.setattr(sicurezza, "hash_password", lambda _p: 1 / 0)
-    assert TestClient(app).post("/api/invito/inventato", json={"password": PASSWORD}).status_code == 404
+    assert TestClient(app).post("/api/invito/inventato", json={"termini": termini.VERSIONE, "password": PASSWORD}).status_code == 404
 
 
 def test_caratteri_vietati(app, utenti):

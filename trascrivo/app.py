@@ -18,7 +18,7 @@ from psycopg.errors import UniqueViolation
 from psycopg_pool import ConnectionPool
 from starlette.requests import ClientDisconnect
 
-from . import audio, avvisi, drive, formati, lavoro, orari, pdf, pipeline, repo, sicurezza
+from . import audio, avvisi, drive, formati, lavoro, orari, pdf, pipeline, repo, sicurezza, termini
 from .config import LINGUE, Config
 from .worker import elimina_audio, file_job
 
@@ -41,6 +41,8 @@ TOLLERANZA_S = 30              # una registrazione si ferma da sola al limite, m
 # niente script, stili o risorse esterne né inline: tutto dal servizio stesso
 CARICAMENTI_MAX = 10             # file mandati a pezzi e lasciati a metà, per utente
 MESSAGGIO_MAX = 4000             # caratteri di un messaggio a Claude
+DA_ACCETTARE = "Prima leggi e accetta Privacy e termini: ricarica la pagina."
+SENZA_TERMINI = {"/api/io", "/api/termini"}      # quello che può fare chi non li ha ancora accettati
 CORRETTO_ALTROVE = ("Questo testo è stato corretto anche da un'altra parte. Copia le tue correzioni, "
                     "poi ricarica la pagina.")
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; "
@@ -100,6 +102,8 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
         if request.method not in METODI_SICURI and not sicurezza.stesso_token(
                 request.headers.get("x-csrf", ""), utente["csrf"]):
             raise HTTPException(403, "Richiesta non valida (CSRF): ricarica la pagina.")
+        if termini.da_accettare(utente) and request.url.path not in SENZA_TERMINI:
+            raise HTTPException(403, DA_ACCETTARE)
         return utente
 
     def stessa_origine(request: Request):
@@ -200,19 +204,37 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
         repo.chiudi_altre_sessioni(pool, utente["id"], sicurezza.impronta(request.cookies[nome_cookie]))
         return {"ok": True}
 
+    def accettati(dati: dict) -> str:
+        """La versione che la persona aveva davanti: se intanto è cambiata, deve leggere quella nuova."""
+        if dati.get("termini") != termini.VERSIONE:
+            raise HTTPException(400, "Per continuare devi accettare Privacy e termini. "
+                                     "Se l'hai già fatto, ricarica la pagina: sono cambiati.")
+        return termini.VERSIONE
+
+    @app.get("/api/informazioni")
+    def informazioni():
+        return {"nome": cfg.titolare_nome, "contatto": cfg.titolare_contatto, "giorni": cfg.giorni_conservazione}
+
+    @app.post("/api/termini")
+    def accetta_termini(dati: dict = Body(...), utente: dict = Depends(utente_corrente)):
+        repo.accetta_termini(pool, utente["id"], accettati(dati))
+        log.info("utente %s: termini accettati", utente["id"])
+        return {"ok": True}
+
     @app.get("/api/invito/{token}")
     def leggi_invito(token: str):
         invito = repo.invito_valido(pool, sicurezza.impronta(token))
         if invito is None:
             raise HTTPException(404, "Invito non valido, già usato o scaduto.")
-        return {"email": invito["email"]}
+        return {"email": invito["email"], "termini": termini.VERSIONE}
 
     @app.post("/api/invito/{token}", dependencies=[Depends(stessa_origine), Depends(accessi_aperti)])
     def accetta_invito(token: str, response: Response, dati: dict = Body(...)):
         leggi_invito(token)                    # l'hash della password è pesante: niente lavoro per inviti inventati
+        versione = accettati(dati)
         nome = str(dati.get("nome", "")).strip()[:100]
         hash_pw = sicurezza.hash_password(password_valida(str(dati.get("password", ""))))
-        utente = repo.usa_invito(pool, sicurezza.impronta(token), nome, hash_pw)
+        utente = repo.usa_invito(pool, sicurezza.impronta(token), nome, hash_pw, versione)
         if utente is None:
             raise HTTPException(404, "Invito non valido, già usato o scaduto.")
         log.info("invito accettato: utente %s", utente["id"])
@@ -226,7 +248,8 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
                 "csrf": utente["csrf"], "limiti": limiti(utente), "lingue": LINGUE,
                 "lingua_predefinita": cfg.lingua,
                 "conservazione_giorni": lavoro.GIORNI if utente["lavoro"] else cfg.giorni_conservazione,
-                "lavoro": utente["lavoro"],
+                "lavoro": utente["lavoro"], "termini": termini.VERSIONE,
+                "da_accettare": termini.da_accettare(utente),
                 "drive": disco.di(utente), "agente": con_agente(utente),
                 "chiave_avvisi": avvisi.chiave_pubblica(pool)}
 

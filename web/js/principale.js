@@ -99,6 +99,7 @@ async function entra() {
   if (sessione.io.lavoro) $("dove-resta").textContent = "Testo, riassunto e chat si cancellano da soli dopo 24 ore: scarica quello che ti serve.";
   $("limiti").textContent = (matchMedia("(pointer: fine)").matches ? "Puoi anche trascinarli qui. " : "") +
     `File opus, ogg, mp3, wav, m4a e webm, fino a ${l.max_mb} MB e ${l.max_minuti} minuti l'uno, ${l.max_job_giorno} al giorno${sessione.io.lavoro ? ", uno alla volta" : ""}.`;
+  if (sessione.io.da_accettare) await termini();
   await caricaProgetti();
   if (location.hash.startsWith("#invito=")) history.replaceState(null, "", "/");       // il token non resta nell'indirizzo
   await vai();
@@ -108,6 +109,29 @@ async function entra() {
   prendiCondivisi().catch(() => messaggio("L'audio condiviso non si è aperto. Sceglilo da «Scegli i file»."));
   prossimo();                    // i file rimasti in attesa quando la sessione è scaduta ripartono
 }
+
+// senza accettarli non si va avanti: il server risponde di no a tutto il resto
+function termini() {
+  const finestra_ = $("dialogo-termini"), modulo = $("form-termini");
+  modulo.reset();
+  $("errore-termini").textContent = "";
+  if (!finestra_.open) finestra_.showModal();
+  return new Promise((fatto) => {
+    modulo.onsubmit = async (ev) => {
+      ev.preventDefault();
+      try { await api("POST", "/api/termini", { termini: sessione.io.termini }); } catch (e) { $("errore-termini").textContent = e.message; return; }
+      finestra_.close();
+      fatto();
+    };
+  });
+}
+$("dialogo-termini").addEventListener("cancel", (e) => e.preventDefault());
+$("rifiuta-termini").addEventListener("click", async () => {
+  try { await api("POST", "/api/uscita"); } catch (e) { $("errore-termini").textContent = e.message; return; }
+  localStorage.removeItem("collegato");
+  lasciaStare = true;
+  location.replace("/");
+});
 
 function salutaChi(nome) {
   const adesso = new Date(), ora = adesso.getHours();

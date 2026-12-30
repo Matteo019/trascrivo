@@ -118,10 +118,12 @@
         <label for="invito-ripeti">Ripeti la password</label>
         <input id="invito-ripeti" type="password" name="ripeti" autocomplete="new-password" minlength="10" maxlength="256" enterkeyhint="go" required>
       </div>
+      <label class="con-casella"><input type="checkbox" name="accetto" class="casella" required> <span>Ho letto <a href="/privacy.html" target="_blank" rel="noopener">Privacy e termini</a> e accetto i termini d'uso. Caricherò solo registrazioni che ho il permesso di fare, avvisando le persone registrate, e ne rispondo io.</span></label>
       <button type="submit" class="bottone primario">Crea account</button>
       <p class="maiuscole" role="status"></p>
     </form>
   </section>
+  <a class="legali" href="/privacy.html">Privacy e termini</a>
 </main>
 
 <!-- registra o carica -->
@@ -150,6 +152,7 @@
     <p id="limiti" class="limiti-file"></p>
     <p class="limiti-file">L'audio si cancella appena la trascrizione è finita. <span id="dove-resta">Il testo resta
       <span class="giorni"></span> giorni, o per sempre se lo conservi.</span> Rileggilo: qualche parola può essere sbagliata.</p>
+    <p class="limiti-file permesso"><b>Registra e carica solo se hai il permesso, e avvisa le persone registrate.</b> <a href="/privacy.html">Privacy e termini</a></p>
   </div>
 </main>
 
@@ -213,6 +216,7 @@
   <p id="menu-email"></p>
   <button type="button" id="avvisi" aria-pressed="false"><span>Avvisami a fine lavoro</span><i class="spia" aria-hidden="true"></i></button>
   <button type="button" id="cambia-password">Cambia password</button>
+  <a href="/privacy.html">Privacy e termini</a>
   <hr>
   <button type="button" id="esci"><span>Esci dall'account</span><svg class="icona" aria-hidden="true"><use href="#i-esci"/></svg></button>
 </div>
@@ -294,7 +298,7 @@
     <form id="form-nuovo-invito" class="modulo-invito">
       <label>Email di chi vuoi invitare <input type="email" name="email" autocomplete="off" maxlength="320" required></label>
       <button type="submit" class="bottone primario">Crea il link</button>
-      <label class="con-casella"><input type="checkbox" name="lavoro" class="casella"> <span>Modalità privata: tutto si cancella dopo 24 ore, niente Drive, un file alla volta, un solo perfezionamento con Claude per testo</span></label>
+      <label class="con-casella"><input type="checkbox" name="lavoro" class="casella"> <span><b>Modalità privata, solo per i tuoi account</b>: usa il tuo Claude. Tutto si cancella dopo 24 ore, niente Drive, un file alla volta, un solo perfezionamento con Claude per testo</span></label>
     </form>
     <div id="link-invito" class="avviso-invito" role="status" hidden></div>
     <div class="spazio"><ul id="admin-inviti" class="lavori pannello"></ul></div>
@@ -372,6 +376,19 @@
     <div class="azioni">
       <button type="button" class="bottone" id="chiudi-account">Annulla</button>
       <button type="submit" class="bottone primario">Salva</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dialogo-termini" class="dialogo" aria-labelledby="termini-titolo">
+  <h2 id="termini-titolo">Privacy e termini</h2>
+  <p>Prima di continuare, leggili e accettali. I tuoi testi restano dove sono.</p>
+  <form id="form-termini">
+    <label class="con-casella"><input type="checkbox" name="accetto" class="casella" required> <span>Ho letto <a href="/privacy.html" target="_blank" rel="noopener">Privacy e termini</a> e accetto i termini d'uso. Caricherò solo registrazioni che ho il permesso di fare, avvisando le persone registrate, e ne rispondo io.</span></label>
+    <p class="errore" id="errore-termini" role="alert"></p>
+    <div class="azioni">
+      <button type="button" class="bottone" id="rifiuta-termini">Esci</button>
+      <button type="submit" class="bottone primario">Accetto</button>
     </div>
   </form>
 </dialog>

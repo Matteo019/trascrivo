@@ -51,6 +51,11 @@ def utente_per_email(pool: ConnectionPool, email: str) -> dict | None:
         return c.execute("SELECT * FROM utenti WHERE email = lower(%s)", (email.strip(),)).fetchone()
 
 
+def accetta_termini(pool: ConnectionPool, utente_id: int, versione: str):
+    with pool.connection() as c:
+        c.execute("UPDATE utenti SET termini = %s, termini_il = now() WHERE id = %s", (versione, utente_id))
+
+
 def aggiorna_hash(pool: ConnectionPool, utente_id: int, hash_password: str):
     with pool.connection() as c:
         c.execute("UPDATE utenti SET hash_password = %s WHERE id = %s", (hash_password, utente_id))
@@ -69,7 +74,7 @@ def utente_da_sessione(pool: ConnectionPool, id_hash: str) -> dict | None:
     """Utente attivo della sessione non scaduta, con il token CSRF della sessione."""
     with pool.connection() as c:
         return c.execute("SELECT u.id, u.email, u.nome, u.ruolo, u.max_mb, u.max_minuti, u.max_job_giorno, "
-                         "u.lavoro, s.csrf FROM sessioni s JOIN utenti u ON u.id = s.utente_id "
+                         "u.lavoro, u.termini, s.csrf FROM sessioni s JOIN utenti u ON u.id = s.utente_id "
                          "WHERE s.id = %s AND s.scade_il > now() AND u.attivo", (id_hash,)).fetchone()
 
 
@@ -789,7 +794,7 @@ def invito_valido(pool: ConnectionPool, id_hash: str) -> dict | None:
                          "AND scade_il > now()", (id_hash,)).fetchone()
 
 
-def usa_invito(pool: ConnectionPool, id_hash: str, nome: str, hash_password: str) -> dict | None:
+def usa_invito(pool: ConnectionPool, id_hash: str, nome: str, hash_password: str, termini: str) -> dict | None:
     """Crea l'utente e consuma l'invito, tutto o niente. None se l'invito non vale o l'email esiste già."""
     with pool.connection() as c, c.transaction():
         invito = c.execute("SELECT email, ruolo, lavoro FROM inviti WHERE id = %s AND usato_il IS NULL "
@@ -797,9 +802,11 @@ def usa_invito(pool: ConnectionPool, id_hash: str, nome: str, hash_password: str
         if invito is None or c.execute("SELECT 1 FROM utenti WHERE email = %s", (invito["email"],)).fetchone():
             return None
         c.execute("UPDATE inviti SET usato_il = now() WHERE id = %s", (id_hash,))
-        return c.execute("INSERT INTO utenti (email, nome, hash_password, ruolo, lavoro) VALUES (%s, %s, %s, %s, %s) "
+        return c.execute("INSERT INTO utenti (email, nome, hash_password, ruolo, lavoro, termini, termini_il) "
+                         "VALUES (%s, %s, %s, %s, %s, %s, now()) "
                          "RETURNING id, email",
-                         (invito["email"], nome, hash_password, invito["ruolo"], invito["lavoro"])).fetchone()
+                         (invito["email"], nome, hash_password, invito["ruolo"], invito["lavoro"], termini)
+                         ).fetchone()
 
 
 def inviti_in_attesa(pool: ConnectionPool) -> list[dict]:
@@ -821,7 +828,7 @@ def elenco_utenti(pool: ConnectionPool) -> list[dict]:
     with pool.connection() as c:
         return c.execute(
             "SELECT u.id, u.email, u.nome, u.ruolo, u.lavoro, u.attivo, u.max_mb, u.max_minuti, u.max_job_giorno, "
-            "u.creato_il, u.ultimo_uso, k.*, j.* FROM utenti u "
+            "u.creato_il, u.termini_il, u.ultimo_uso, k.*, j.* FROM utenti u "
             "CROSS JOIN LATERAL (SELECT coalesce(sum(file), 0)::int AS file_totali, "
             "  coalesce(sum(secondi), 0) AS secondi_totali, "
             "  coalesce(sum(file) FILTER (WHERE giorno > current_date - 30), 0)::int AS file_mese, "

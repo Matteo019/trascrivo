@@ -7,13 +7,13 @@ from test_agente import LUNGO, con_drive, lavora  # noqa: F401
 from test_drive import con_drive as _con_drive  # noqa: F401
 from test_drive import disco, seafile  # noqa: F401
 
-from trascrivo import repo
+from trascrivo import repo, termini
 from trascrivo.app import crea_app
 
 
 def invita(app, admin, email="ditta@esempio.it", **dati):
     token = admin.post("/api/admin/inviti", json={"email": email, **dati}).json()["token"]
-    assert TestClient(app).post(f"/api/invito/{token}", json={"password": PASSWORD}).status_code == 200
+    assert TestClient(app).post(f"/api/invito/{token}", json={"termini": termini.VERSIONE, "password": PASSWORD}).status_code == 200
     return Cliente(app, email)
 
 

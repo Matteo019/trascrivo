@@ -17,7 +17,7 @@ import pytest
 from argon2 import PasswordHasher
 from fastapi.testclient import TestClient
 
-from trascrivo import audio, db, pipeline, repo, sicurezza
+from trascrivo import audio, db, pipeline, repo, sicurezza, termini
 from trascrivo.app import crea_app
 from trascrivo.config import Config
 from trascrivo.worker import Worker
@@ -112,7 +112,9 @@ def worker(pool, cfg):
 
 
 def crea_utente(pool, email, ruolo="user"):
-    return repo.crea_utente(pool, email, "", sicurezza.hash_password(PASSWORD), ruolo)
+    utente = repo.crea_utente(pool, email, "", sicurezza.hash_password(PASSWORD), ruolo)
+    repo.accetta_termini(pool, utente["id"], termini.VERSIONE)
+    return utente
 
 
 class Cliente:

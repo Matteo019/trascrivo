@@ -125,7 +125,7 @@ Ogni fase: commit piccoli in italiano, poi resoconto e istruzioni per provarla.
 - Log solo con ID: niente testo, niente nomi di file originali, niente email nei log del worker.
 - Nessuna telemetria: `HF_HUB_DISABLE_TELEMETRY=1`; il modello si scarica una volta nel volume, poi `HF_HUB_OFFLINE=1`.
 - Avviso esatto vicino al download + avviso sugli errori della trascrizione automatica.
-- `docs/informativa-privacy.md` e `docs/termini-uso.md`: **bozze da far controllare da una persona competente**, senza affermare la conformità al GDPR.
+- `docs/informativa-privacy.md` e `docs/termini-uso.md` (ora `web/privacy.html`): **bozze da far controllare da una persona competente**, senza affermare la conformità al GDPR.
 
 ### Fase 4 — Deploy e documentazione
 - `Dockerfile` (python slim + ffmpeg, utente non root, healthcheck `/salute`), compose completo: volumi `data`, `modelli`, `pgdata`; limiti di risorse; restart policy.

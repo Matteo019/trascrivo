@@ -167,8 +167,9 @@ che userà davvero il worker aggiungi `--secondi 300`: è la durata di un blocco
   quello degli accessi non riusciti (`accesso non riuscito da …`), per il controllo di sicurezza del server.
   Docker tiene al massimo 15 MB di log per servizio.
 - Nessuna telemetria, nemmeno quella di ONNX Runtime (`ORT_DISABLE_TELEMETRY`); il modello si carica dal volume senza connettersi a Hugging Face.
-- Bozze di [informativa privacy](docs/informativa-privacy.md) e [termini d'uso](docs/termini-uso.md):
-  **da far controllare a una persona competente** prima della pubblicazione.
+- [Privacy e termini](web/privacy.html) si leggono anche senza account e si accettano nell'invito; se cambiano
+  (`trascrivo/termini.py`) ognuno li riaccetta prima di continuare. Nome e contatto: `TITOLARE_NOME` e
+  `TITOLARE_CONTATTO`. Vanno **fatti controllare a una persona competente**: qui descrivono solo come funziona il servizio.
 
 ## Limiti noti
 
@@ -209,7 +210,7 @@ inviti, permessi admin, intestazioni.
 | Lettura e correzione del testo, download in `.pdf`, `.docx`, `.md`, `.txt`, `.srt`, `.vtt` | ✅ fatto |
 | Grafica nuova, caricamento di più file, pausa, testo in diretta, avvisi anche a pagina chiusa | ✅ fatto |
 | Cancellazione dell'audio, scadenza del testo, pulizia automatica, log senza contenuti | ✅ fatto |
-| Avvisi in pagina, bozze di informativa e termini | ✅ fatto (bozze da far controllare) |
+| Avvisi in pagina, informativa e termini da accettare | ✅ fatto (testi da far controllare) |
 | Docker, collegamento al tunnel | ✅ fatto |
 | Deploy automatico dal runner | ✅ pronto, si attiva con `DEPLOY_AUTOMATICO` e un runner registrato |
 | Benchmark `small`/`medium` sul server | ⏳ da lanciare sul server |

@@ -192,6 +192,27 @@ input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: var(-
 .interruttore input:focus-visible + span { outline: 3px solid var(--verde); }
 .limiti-file { margin-top: 12px; font-size: 14px; color: var(--scritta-2); text-wrap: balance; }
 
+/* --- privacy e termini: una pagina a sé, che scorre tutta --------------------------------------- */
+
+html:has(.legale) { overflow: auto; }
+.legale { display: block; height: auto; overflow: visible; }
+.legale main { max-width: 720px; margin: 0 auto; padding: 20px 20px 72px; }
+.legale header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 32px; }
+.legale h1 { font-size: 34px; font-weight: 800; }
+.legale h1 + p { margin-top: 6px; color: var(--scritta-2); }
+.legale section { margin-top: 24px; padding: 22px 24px; }
+.legale h2 { margin-top: 48px; font-size: 26px; }
+.legale section h2 { margin-top: 0; font-size: 20px; }
+.legale h3 { margin-top: 26px; font-size: 18px; color: var(--verde-scritto); }
+.legale :is(h3, h2, dl, ul, p) + :is(p, ul, dl) { margin-top: 10px; }
+.legale ul { padding-left: 1.2em; list-style: disc; }
+.legale li + li { margin-top: 8px; }
+.legale ::marker { color: var(--verde-scritto); }
+.legale dt { margin-top: 14px; font-weight: 700; }
+.legale dd { margin: 2px 0 0; }
+.legali { margin-top: 18px; padding: 10px; font-size: 14px; color: var(--scritta-2); }
+.con-casella a { color: var(--verde-scritto); font-weight: 600; }
+
 /* --- in corso e raccolta ------------------------------------------------------------------ */
 
 
@@ -442,7 +463,8 @@ form.in-riga label { flex: 1; margin-top: 0; }
 .amministrazione input[type=number] { width: 84px; }
 .modulo-invito { display: grid; grid-template-columns: minmax(0, 420px) auto; align-items: end; gap: 14px; margin-bottom: 16px; }
 .modulo-invito, .avviso-invito { flex: none; }
-.modulo-invito .con-casella { grid-column: 1 / -1; display: flex; align-items: flex-start; gap: 10px; font-weight: 400; }
+.con-casella, .dialogo .con-casella { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; font-weight: 400; cursor: pointer; }
+.modulo-invito .con-casella { grid-column: 1 / -1; font-weight: 400; }
 .con-casella .casella { flex: none; }
 .modulo-invito label { font-size: 14px; font-weight: 600; }
 .modulo-invito :is(input, select):not([type=checkbox]) { display: block; width: 100%; margin-top: 6px; font-size: 16px; font-weight: 400; }

@@ -84,6 +84,9 @@ class Config:
     drive_indirizzo: str = ""
     drive_chiave: str = field(default="", repr=False)
     drive_utente: str = ""
+    # chi gestisce il servizio, per la pagina «Privacy e termini»
+    titolare_nome: str = ""
+    titolare_contatto: str = ""
     # riassunti e chat con Claude, solo per l'utente del drive: il testo va a un servizio esterno (claude.py)
     agente: bool = False
     agente_modello: str = "sonnet"
@@ -127,6 +130,8 @@ def carica() -> Config:
         max_mb=_intero("LIMITE_MB", 100, minimo=1),
         max_minuti=_intero("LIMITE_MINUTI", 180, minimo=1),
         max_job_giorno=_intero("LIMITE_JOB_GIORNO", 20, minimo=1),
+        titolare_nome=_testo("TITOLARE_NOME", ""),
+        titolare_contatto=_testo("TITOLARE_CONTATTO", ""),
         giorni_conservazione=_intero("CONSERVAZIONE_GIORNI", 7, minimo=1),
         cookie_sicuro=_booleano("COOKIE_SICURO", True),
         durata_sessione_ore=_intero("SESSIONE_ORE", 24 * 7, minimo=1),
