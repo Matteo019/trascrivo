@@ -61,7 +61,8 @@ class Finto(BaseHTTPRequestHandler):
     def get_dir(self, dove, q, _):
         s, voci = self.server, []
         for d in s.cartelle:
-            voci.append({"type": "dir", "parent_dir": "/", "name": d, "id": "x", "mtime": FUORI})
+            sopra, _, nome = d.rpartition("/")
+            voci.append({"type": "dir", "parent_dir": f"/{sopra}", "name": nome, "id": "x", "mtime": FUORI})
         for p, b in s.file.items():
             sopra, _, nome = p.rpartition("/")
             voci.append({"type": "file", "parent_dir": f"/{sopra}", "name": nome, "size": len(b), "mtime": FUORI,
@@ -81,7 +82,7 @@ class Finto(BaseHTTPRequestHandler):
         for n in dati["dirents"]:
             p = f"{dati['parent_dir'].strip('/')}/{n}".lstrip("/")
             if p in s.cartelle:
-                assert not any(f.startswith(f"{p}/") for f in s.file)
+                assert not any(f.startswith(f"{p}/") for f in [*s.file, *s.cartelle])
                 s.cartelle.discard(p)
             else:
                 s.cestino[p] = s.file.pop(p)
@@ -90,12 +91,15 @@ class Finto(BaseHTTPRequestHandler):
     def post_dir(self, dove, _, dati):
         s = self.server
         if dati["operation"] == "mkdir":
+            assert "/" not in dove or dove.rpartition("/")[0] in s.cartelle
             s.cartelle.add(dove)
         else:
+            assert "/" not in dati["newname"]
+            nuova = f"{dove.rpartition('/')[0]}/{dati['newname']}".lstrip("/")
             s.cartelle.remove(dove)
-            s.cartelle.add(dati["newname"])
+            s.cartelle.add(nuova)
             for p in [p for p in s.file if p.startswith(f"{dove}/")]:
-                s.file[dati["newname"] + p[len(dove):]] = s.file.pop(p)
+                s.file[nuova + p[len(dove):]] = s.file.pop(p)
         self.rispondi({"obj_name": dati.get("newname", dove)})
 
     def post_file(self, dove, _, dati):
@@ -221,7 +225,7 @@ def test_quello_che_si_cambia_sul_drive_cambia_qui(porta, anna, seafile, pool):
 
 def test_un_file_scritto_a_mano(anna, seafile, pool, disco):
     seafile.file["Appunti.txt"] = b"\xef\xbb\xbfprima riga\r\n\r\nseconda riga"
-    seafile.file["foto.jpg"] = seafile.file["a/b/troppo sotto.txt"] = b"x"
+    seafile.file["foto.jpg"] = seafile.file["a/b/troppo sotto.txt"] = seafile.file["ITS/b/c/sotto.txt"] = b"x"
     [voce] = raccolta(anna).values()
     assert voce["titolo"] == "Appunti" and voce["durata_s"] is None and voce["parole"] == 4
     righe = anna.get(f"/api/job/{voce['id']}/righe").json()["righe"]

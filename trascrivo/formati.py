@@ -142,6 +142,15 @@ def nome_file(titolo: str, riserva: str) -> str:
     return f"_{nome}" if re.match(r"(con|prn|aux|nul|com\d|lpt\d) *(\.|$)", nome, re.I) else nome
 
 
+ITS = "ITS/"
+
+
+def nome_cartella(progetto: str) -> str:
+    """La cartella di un progetto. Solo le materie stanno un livello più giù, tutte dentro la stessa: «ITS/Reti»."""
+    dentro = progetto.startswith(ITS) and progetto.removeprefix(ITS).strip()
+    return ITS + nome_file(dentro, "Progetto") if dentro else nome_file(progetto, "Progetto")
+
+
 def allegato(titolo: str, estensione: str, riserva: str) -> str:
     """Content-Disposition con il titolo come nome del file. Per i browser vecchi anche una versione solo ASCII."""
     nome = nome_file(titolo, riserva)

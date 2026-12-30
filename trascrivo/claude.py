@@ -10,7 +10,7 @@ import tempfile
 import uuid
 
 TEMPO_MAX = 20 * 60
-CARTELLA_VARIE = "Varie"
+AZIENDA_IGNOTA = "Azienda da chiarire"
 
 
 class ErroreClaude(RuntimeError):
@@ -51,16 +51,22 @@ stesso argomento e che il riconoscimento vocale può sbagliare, scritti giusti, 
 italiana; quella inglese solo se nella registrazione è stata detta così. Solo quelli di cui sei sicuro: mai parole \
 comuni, mai nomi incerti. Vuoto se non ce ne sono."""
 
+CARTELLA = """\
+- ambito: «azienda» se la registrazione riguarda il lavoro (un'azienda, i suoi clienti, il suo gestionale, il suo \
+magazzino), «its» se è una lezione, uno studio o un argomento che non riguarda un'azienda.
+- azienda: solo con ambito azienda, il nome dell'azienda per cui si fa il lavoro di cui si parla. Un programma, un \
+gestionale o chi lo produce non è l'azienda. Se fra le cartelle c'è già, scrivi il suo nome identico. Se non viene \
+nominata, o non sei sicuro di quale sia, vuoto.
+- materia: solo con ambito its, la materia del corso ITS a cui appartiene l'argomento, da una a tre parole, abbastanza \
+generale da raccogliere altre lezioni. Se fra le cartelle «ITS/…» ce n'è una adatta, scrivi il suo nome identico, \
+senza «ITS/». Se non si capisce: Varie."""
+
 RIASSUNTO = f"""\
 Scrivi il documento di lavoro di questa trascrizione, per chi non ha ascoltato la registrazione. Usa le parole \
 corrette, \
 non quelle capite male.
-- titolo: breve e concreto, al massimo 60 caratteri, senza data né virgolette.
-- cartella: l'argomento sotto cui archiviare il testo. Se una delle cartelle che ci sono già è adatta, scrivi \
-il suo nome \
-identico. Altrimenti proponine una nuova: una materia, un cliente o un tema, da una a tre parole, abbastanza \
-generale da \
-raccogliere altri testi. Se l'argomento non si capisce: {CARTELLA_VARIE}.
+- titolo: di che cosa si parla, breve e concreto, al massimo 60 caratteri, senza data, virgolette né nomi incerti.
+{CARTELLA}
 - argomento: una frase.
 - riassunto: le cose importanti in breve, in Markdown: un paragrafo corto o pochi punti.
 - dettaglio: tutto il contenuto rimesso in ordine, in Markdown. Dividilo per temi con titoli «### », paragrafi \
@@ -86,9 +92,13 @@ ambigue, numeri \
 strani. Al massimo 5, le più importanti per prime, una riga ciascuna, ognuna con la frase dubbia tra virgolette \
 e l'ora \
 [mm:ss] se c'è. Non chiedere quello che si capisce già dal testo, né due volte la stessa cosa. Vuoto se è tutto chiaro.
+- azienda: solo se la persona ha detto di quale azienda si parla, o che la cartella è sbagliata: il nome giusto, \
+identico a quello di una cartella che c'è già se è quella. Altrimenti vuoto.
+- materia: lo stesso, se ha detto che è una materia dell'ITS e non un'azienda. Altrimenti vuoto.
 - documento: il documento intero aggiornato, in Markdown, solo se va cambiato; altrimenti vuoto.
 {GLOSSARIO} Qui solo quelli che ha appena confermato o corretto lei.
 Se la conversazione è vuota, comincia tu: fai le domande e non cambiare ancora il documento.
+Se la cartella di adesso è «{AZIENDA_IGNOTA}», la prima domanda è di quale azienda si parla.
 Quando risponde, correggi in tutto il documento, togli da «Da controllare» i punti chiariti (e la sezione, se resta \
 vuota) e di' in una riga che cosa hai cambiato. Se non sa una cosa, lascia [?] e vai avanti. Tieni la struttura \
 e tutto \
@@ -106,10 +116,12 @@ SCHEMA_SCHEDA = _oggetto(
     correzioni={"type": "array", "items": _oggetto(
         scritto=_TESTO, corretto=_TESTO, sicurezza={"type": "string", "enum": ["alta", "media", "bassa"]})})
 SCHEMA_RIASSUNTO = _oggetto(
-    titolo=_TESTO, cartella=_TESTO, argomento=_TESTO, riassunto=_TESTO, dettaglio=_TESTO,
+    titolo=_TESTO, ambito={"type": "string", "enum": ["azienda", "its"]}, azienda=_TESTO,
+    materia=_TESTO, argomento=_TESTO, riassunto=_TESTO, dettaglio=_TESTO,
     correzioni={"type": "array", "items": _oggetto(scritto=_TESTO, corretto=_TESTO)}, dubbi=_ELENCO,
     glossario=_ELENCO)
-SCHEMA_CHAT = _oggetto(messaggio=_TESTO, domande=_ELENCO, documento=_TESTO, glossario=_ELENCO)
+SCHEMA_CHAT = _oggetto(messaggio=_TESTO, domande=_ELENCO, documento=_TESTO, azienda=_TESTO, materia=_TESTO,
+                       glossario=_ELENCO)
 
 
 def _errore(risposta: dict) -> ErroreClaude:
@@ -174,10 +186,12 @@ def riassumi(testo: str, cartelle: list[str], termini: str, modello: str, sforzo
     return dati, f"{primo}; {secondo}"
 
 
-def rispondi(trascrizione: str, documento: str, messaggi: list[dict], termini: str, modello: str,
-             sforzo: str) -> tuple[dict, str]:
+def rispondi(trascrizione: str, documento: str, messaggi: list[dict], termini: str, cartelle: list[str],
+             cartella: str, modello: str, sforzo: str) -> tuple[dict, str]:
     conversazione = "\n\n".join(f"{'PERSONA' if m['chi'] == 'utente' else 'TU'}: {m['testo']}" for m in messaggi)
     return chiedi(CHAT, "\n\n".join((blocco("glossario", termini or "(vuoto)"),
+                                     blocco("cartelle", "\n".join(cartelle) or "(nessuna)"),
+                                     blocco("cartella-di-adesso", cartella or "(nessuna)"),
                                      blocco("trascrizione", trascrizione), blocco("documento", documento),
                                      blocco("conversazione", conversazione or "(vuota: comincia tu)"))),
                   SCHEMA_CHAT, modello, sforzo)

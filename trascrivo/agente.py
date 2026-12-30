@@ -1,9 +1,7 @@
 """
-L'agente: riassume da solo i testi che arrivano sul drive, li mette nella cartella del loro argomento e
-risponde nella chat
-con cui si perfeziona il riassunto. Gira in un processo separato (`python -m trascrivo agente`), l'unico che ha
-l'accesso
-a Claude, e lavora solo per l'utente del drive: l'abbonamento è suo.
+L'agente: riassume da solo i testi che arrivano sul drive, li mette nella cartella della loro azienda o materia e
+risponde nella chat con cui si perfeziona il riassunto. Gira in un processo separato (`python -m trascrivo agente`),
+l'unico che ha l'accesso a Claude, e lavora solo per l'utente del drive: l'abbonamento è suo.
 Nei log solo ID e numeri: mai testi né titoli.
 """
 
@@ -20,7 +18,7 @@ from . import claude, formati, repo
 from .config import Config
 from .db import CANALE_AGENTE
 from .drive import Drive, ErroreDrive
-from .pipeline import termini_glossario
+from .pipeline import elenco_termini, termini_glossario
 
 log = logging.getLogger(__name__)
 TENTATIVI = 3
@@ -32,15 +30,23 @@ MESSAGGI_MAX = 40                # della chat, riletti a ogni risposta
 TERMINI_MAX = 10                 # che un testo può aggiungere al glossario del suo progetto
 GLOSSARIO_MAX = 5000             # caratteri, come nella pagina
 TERMINE = re.compile(r"\w[\w .+#&/'-]{1,39}")     # niente virgole, che separano, né [?]
-# i nomi che danno Trascrivo e i registratori dei telefoni: solo questi si cambiano
-AUTOMATICO = re.compile(r"(Trascrizione del \d{4}-\d\d-\d\d|Registrazione del \d{1,2} [a-z]+,?( alle( ore)?)?)"
-                        r" \d{1,2}[ .:]\d\d( \(\d+\))?$|Voce \d{6} \d{6}( \(\d+\))?$|(AUD|PTT)-\d{8}-WA\d+$")
+VARIE = "Varie"
 NON_ORA = "Claude non è disponibile adesso. Riprova tra un po'."
 SERVE_ACCESSO = "L'accesso a Claude è scaduto: va rinnovato sul server."
 NON_RIUSCITO = "Non ci sono riuscito. Riprova."
 DRIVE_FERMO = "Il Drive non risponde. Riprova tra poco."
 CAMBIATO = ("Mentre lavoravo il riassunto è cambiato sul Drive, quindi non l'ho toccato. "
             "Riprova: riparto da quello nuovo.")
+
+
+def _cartella(dati: dict, se_ignota: str = "") -> str:
+    """L'azienda di cui si parla, oppure «ITS/materia»."""
+    if azienda := formati.nome_file(dati["azienda"], "")[:60].strip(". "):
+        return azienda
+    if dati.get("ambito") == "azienda":
+        return se_ignota
+    materia = formati.nome_file(dati["materia"], "")[:60].strip(". ")
+    return f"{formati.ITS}{materia or VARIE}" if materia or se_ignota else ""
 
 
 def _spiega(exc: Exception) -> str:
@@ -92,17 +98,23 @@ class Agente:
         cartelle = [p["nome"] for p in repo.progetti_di(self.pool, utente)]
         dati, uso = claude.riassumi(testo, cartelle, self._termini(utente), self.cfg.agente_modello,
                                     self.cfg.agente_sforzo)
-        automatico = AUTOMATICO.match(r["titolo"])
-        if not automatico:
-            dati = {**dati, "titolo": r["titolo"]}
         # prima il posto e il nome, poi il file: nasce già accanto alla trascrizione
-        argomento = formati.nome_file(dati["cartella"], claude.CARTELLA_VARIE)[:60].strip(". ")
-        self.disco.metti_in_ordine(utente, jid, formati.titolo_pulito(dati["titolo"]) if automatico else "",
-                                   "" if r["cartella"] else argomento)
+        self.disco.metti_in_ordine(utente, jid, formati.titolo_pulito(dati["titolo"]),
+                                   "" if r["cartella"] else _cartella(dati, claude.AZIENDA_IGNOTA))
         if not self.disco.scrivi_riassunto(utente, jid, claude.pagina(dati), None):
             return "saltato", "cambiato nel frattempo"
         self._impara(jid, dati["glossario"])
         return "fatto", uso
+
+    def _togli_se_vuota(self, utente: dict, jid, cartella: str):
+        """La cartella provvisoria sparisce con l'ultimo testo; i suoi termini vanno dove è andato lui."""
+        p = next((p for p in repo.progetti_di(self.pool, utente) if p["nome"] == cartella), None)
+        if cartella != claude.AZIENDA_IGNOTA or p is None or any(
+                t["progetto_id"] == p["id"] for t in self.disco.testi(utente)):
+            return
+        repo.impara_termini(self.pool, jid, elenco_termini(p["glossario"]), GLOSSARIO_MAX)
+        self.disco.svuota_cartella(utente, cartella)
+        repo.elimina_progetto(self.pool, utente, p["id"])
 
     def _termini(self, utente: dict) -> str:
         return termini_glossario([p["glossario"] for p in repo.progetti_di(self.pool, utente)])
@@ -136,6 +148,7 @@ class Agente:
             return "", NON_RIUSCITO, "senza riassunto"
         messaggi = repo.messaggi(self.pool, jid)[-MESSAGGI_MAX:]
         dati, uso = claude.rispondi(trovati[0]["testo"], r["testo_riassunto"], messaggi, self._termini(utente),
+                                    [p["nome"] for p in repo.progetti_di(self.pool, utente)], r["cartella"],
                                     self.cfg.agente_modello, self.cfg.agente_sforzo)
         nuovo = dati["documento"].strip()
         # la prima volta si fanno solo domande: niente cambia prima che la persona abbia scritto
@@ -143,6 +156,9 @@ class Agente:
             if not self.disco.scrivi_riassunto(utente, jid, f"{nuovo}\n", r["riassunto_id"]):
                 return "", CAMBIATO, uso
         if messaggi and messaggi[-1]["chi"] == "utente":
+            if cartella := _cartella(dati):
+                self.disco.metti_in_ordine(utente, jid, "", cartella)
+                self._togli_se_vuota(utente, jid, r["cartella"])
             self._impara(jid, dati["glossario"])
         domande = [d.strip() for d in dati["domande"] if d.strip()][:5]
         testo = "\n\n".join(filter(None, (dati["messaggio"].strip(),

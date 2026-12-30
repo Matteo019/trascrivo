@@ -273,6 +273,12 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
         prima = next((p for p in repo.progetti_di(pool, utente) if p["id"] == progetto_id), None)
         if prima is None:
             raise HTTPException(404, NON_TROVATO)
+        if disco.di(utente):
+            vecchia, nuova = (formati.nome_cartella(n) for n in (prima["nome"], dati_progetto(dati)[0]))
+            sotto = any(formati.nome_cartella(p["nome"]).startswith(f"{vecchia}/")
+                        for p in repo.progetti_di(pool, utente))
+            if vecchia.rpartition("/")[0] != nuova.rpartition("/")[0] or (sotto and vecchia != nuova):
+                raise HTTPException(400, "Così la cartella cambia posto: crea il progetto nuovo e spostaci i testi.")
         try:
             riga = repo.aggiorna_progetto(pool, utente, progetto_id, *dati_progetto(dati))
         except UniqueViolation:
@@ -514,7 +520,7 @@ def crea_app(cfg: Config, pool: ConnectionPool) -> FastAPI:
         if not scarica:
             return {"stato": r["lavorazione"], "versione": r["riassunto_id"], "testo": r["testo_riassunto"]}
         return Response(r["testo_riassunto"].encode(), media_type="text/markdown; charset=utf-8", headers={
-            "Content-Disposition": formati.allegato(f"{r['titolo']} (riassunto)", "md", "riassunto")})
+            "Content-Disposition": formati.allegato(f"{r['titolo']} (lavorato)", "md", "riassunto")})
 
     @app.get("/api/job/{job_id}/claude")
     def leggi_chat(job_id: str, utente: dict = Depends(utente_con_agente)):

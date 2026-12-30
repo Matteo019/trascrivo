@@ -13,7 +13,8 @@ from trascrivo import agente, claude, drive, repo
 from trascrivo.app import crea_app
 
 LUNGO = "domani si carica il camion con la bolla di Berti " * 8
-DATI = {"titolo": "Consegne di Natale", "cartella": "Magazzino", "argomento": "Logistica", "riassunto": "Si carica.",
+DATI = {"titolo": "Consegne di Natale", "ambito": "azienda", "azienda": "Magazzino",
+        "materia": "", "argomento": "Logistica", "riassunto": "Si carica.",
         "dettaglio": "### Camion\n\nDomani.", "correzioni": [{"scritto": "bola", "corretto": "bolla"}], "dubbi": ["Berti?"],
         "glossario": ["Panthera", "DDT"]}
 
@@ -27,7 +28,7 @@ def con_drive(_con_drive):  # noqa: F811
 def lavora(pool, con_drive, monkeypatch):
     a = agente.Agente(pool, con_drive)
     a.chiamate, a.errore, a.dati = [], None, dict(DATI)
-    a.risposta = {"messaggio": "Ho letto tutto.", "domande": ["Berti o Verdi?", " "], "documento": "# non ancora", "glossario": ["Presto"]}
+    a.risposta = {"messaggio": "Ho letto tutto.", "domande": ["Berti o Verdi?", " "], "documento": "# non ancora", "glossario": ["Presto"], "azienda": "", "materia": ""}
     a.durante = lambda: None
 
     def finto(risultato):
@@ -53,7 +54,7 @@ def test_riassunto_nella_cartella_dell_argomento(porta, anna, seafile, lavora): 
     t = porta(LUNGO, "Voce 261230 102343")
     assert raccolta(anna)["Voce 261230 102343"]["lavorazione"] == "da_fare"
     assert lavora.riassumi_uno() is True and lavora.riassumi_uno() is False
-    assert sorted(seafile.file) == ["Magazzino/Consegne di Natale (riassunto).md", "Magazzino/Consegne di Natale.txt"]
+    assert sorted(seafile.file) == ["Magazzino/Consegne di Natale (lavorato).md", "Magazzino/Consegne di Natale.txt"]
     [voce] = raccolta(anna).values()
     assert (voce["id"], voce["titolo"], voce["ha_riassunto"], voce["lavorazione"]) == (t, "Consegne di Natale", True, "fatto")
     assert [p["nome"] for p in anna.get("/api/progetti").json()] == ["Magazzino"]
@@ -61,40 +62,42 @@ def test_riassunto_nella_cartella_dell_argomento(porta, anna, seafile, lavora): 
     assert "### Camion" in r["testo"] and "- Berti?" in r["testo"] and "bola → bolla" in r["testo"]
     assert anna.get(f"/api/job/{t}/claude").json()["messaggi"] == []              # da solo non fa domande
     r = anna.get(f"/api/job/{t}/riassunto?scarica=1")
-    assert "riassunto" in r.headers["content-disposition"] and r.text.startswith("# Consegne di Natale")
+    assert "lavorato" in r.headers["content-disposition"] and r.text.startswith("# Consegne di Natale")
 
 
-def test_nome_e_cartella_scelti_da_lei_restano(anna, testo_pronto, disco, seafile, lavora):  # noqa: F811
+def test_titolo_dal_contenuto_ma_la_cartella_scelta_resta(anna, testo_pronto, disco, seafile, lavora):  # noqa: F811
     p = anna.post("/api/progetti", json={"nome": "Lavoro"}).json()["id"]
     t = testo_pronto(anna, LUNGO, titolo="Riunione")
     anna.post("/api/testi/sposta", json={"ids": [t], "progetto": p})
     disco.porta_uno()
     lavora.riassumi_uno()
-    assert sorted(seafile.file) == ["Lavoro/Riunione (riassunto).md", "Lavoro/Riunione.txt"]
+    assert sorted(seafile.file) == ["Lavoro/Consegne di Natale (lavorato).md", "Lavoro/Consegne di Natale.txt"]
     assert lavora.chiamate[0][1] == ["Lavoro"]
-    assert seafile.file["Lavoro/Riunione (riassunto).md"].startswith(b"# Riunione\n")
+    assert seafile.file["Lavoro/Consegne di Natale (lavorato).md"].startswith(b"# Consegne di Natale\n")
 
 
 def test_cartella_che_c_e_gia(porta, anna, seafile, lavora):  # noqa: F811
     anna.post("/api/progetti", json={"nome": "magazzino"})
     porta(LUNGO, "Uno")
+    lavora.dati["titolo"] = "Uno"
     lavora.riassumi_uno()
     assert "magazzino/Uno.txt" in seafile.file and len(anna.get("/api/progetti").json()) == 1
 
 
 def test_il_riassunto_segue_la_trascrizione(porta, anna, seafile, lavora):  # noqa: F811
     t = porta(LUNGO, "Uno")
+    lavora.dati["titolo"] = "Uno"
     lavora.riassumi_uno()
     anna.put(f"/api/job/{t}/titolo", json={"titolo": "Due"})
-    assert sorted(seafile.file) == ["Magazzino/Due (riassunto).md", "Magazzino/Due.txt"]
+    assert sorted(seafile.file) == ["Magazzino/Due (lavorato).md", "Magazzino/Due.txt"]
     p = anna.post("/api/progetti", json={"nome": "Altro"}).json()["id"]
     anna.post("/api/testi/sposta", json={"ids": [t], "progetto": p})
-    assert sorted(seafile.file) == ["Altro/Due (riassunto).md", "Altro/Due.txt"]
+    assert sorted(seafile.file) == ["Altro/Due (lavorato).md", "Altro/Due.txt"]
     anna.put(f"/api/progetti/{p}", json={"nome": "Nuovo"})
-    assert sorted(seafile.file) == ["Nuovo/Due (riassunto).md", "Nuovo/Due.txt"]
+    assert sorted(seafile.file) == ["Nuovo/Due (lavorato).md", "Nuovo/Due.txt"]
     seafile.file["Nuovo/Rinominato da là.txt"] = seafile.file.pop("Nuovo/Due.txt")
     assert raccolta(anna)["Rinominato da là"]["ha_riassunto"] is True
-    seafile.file["Nuovo/altro nome (riassunto).md"] = seafile.file.pop("Nuovo/Due (riassunto).md")
+    seafile.file["Nuovo/altro nome (lavorato).md"] = seafile.file.pop("Nuovo/Due (lavorato).md")
     assert raccolta(anna)["Rinominato da là"]["ha_riassunto"] is True
     anna.post("/api/testi/elimina", json={"ids": [t]})
     assert not seafile.file and len(seafile.cestino) == 2
@@ -102,8 +105,9 @@ def test_il_riassunto_segue_la_trascrizione(porta, anna, seafile, lavora):  # no
 
 def test_riassunto_tolto_dal_drive_non_torna_da_solo(porta, anna, seafile, lavora):  # noqa: F811
     t = porta(LUNGO, "Uno")
+    lavora.dati["titolo"] = "Uno"
     lavora.riassumi_uno()
-    del seafile.file["Magazzino/Uno (riassunto).md"]
+    del seafile.file["Magazzino/Uno (lavorato).md"]
     assert raccolta(anna)["Uno"]["ha_riassunto"] is False
     assert lavora.riassumi_uno() is False
     chat(anna, t)                                                                   # chiesto: allora sì
@@ -113,6 +117,7 @@ def test_riassunto_tolto_dal_drive_non_torna_da_solo(porta, anna, seafile, lavor
 
 def test_corto_saltato_ma_se_lo_chiede_si_fa(porta, anna, seafile, lavora):  # noqa: F811
     t = porta("due parole", "Uno")
+    lavora.dati["titolo"] = "Uno"
     lavora.riassumi_uno()
     assert not lavora.chiamate and list(seafile.file) == ["Uno.txt"] and raccolta(anna)["Uno"]["lavorazione"] == "saltato"
     assert chat(anna, t)["chat"] == "attesa"
@@ -122,7 +127,8 @@ def test_corto_saltato_ma_se_lo_chiede_si_fa(porta, anna, seafile, lavora):  # n
 
 
 def test_chat_domande_e_poi_correzioni(porta, anna, seafile, lavora):  # noqa: F811
-    t, file = porta(LUNGO, "Uno"), "Magazzino/Uno (riassunto).md"
+    t, file = porta(LUNGO, "Uno"), "Magazzino/Uno (lavorato).md"
+    lavora.dati["titolo"] = "Uno"
     lavora.riassumi_uno()
     prima = seafile.file[file]
     chat(anna, t)
@@ -131,7 +137,7 @@ def test_chat_domande_e_poi_correzioni(porta, anna, seafile, lavora):  # noqa: F
     r = anna.get(f"/api/job/{t}/claude").json()
     assert r["chat"] == "ferma" and [m["testo"] for m in r["messaggi"]] == ["Ho letto tutto.\n\n1. Berti o Verdi?"]
     assert seafile.file[file] == prima                                              # solo domande, niente cambia
-    lavora.risposta = {"messaggio": "Corretto in Verdi.", "domande": [], "documento": "# Uno\n\nVerdi", "glossario": ["Verdi"]}
+    lavora.risposta = {"messaggio": "Corretto in Verdi.", "domande": [], "documento": "# Uno\n\nVerdi", "glossario": ["Verdi"], "azienda": "", "materia": ""}
     chat(anna, t, testo=" Verdi ")
     lavora.rispondi_uno()
     assert seafile.file[file] == b"# Uno\n\nVerdi\n"
@@ -142,7 +148,8 @@ def test_chat_domande_e_poi_correzioni(porta, anna, seafile, lavora):  # noqa: F
 
 
 def test_cambiato_sul_drive_mentre_claude_lavora(porta, anna, seafile, lavora):  # noqa: F811
-    t, file = porta(LUNGO, "Uno"), "Magazzino/Uno (riassunto).md"
+    t, file = porta(LUNGO, "Uno"), "Magazzino/Uno (lavorato).md"
+    lavora.dati["titolo"] = "Uno"
     lavora.riassumi_uno()
     chat(anna, t, testo="accorcia")
     lavora.durante = lambda: seafile.file.update({file: b"scritto a mano"})
@@ -153,6 +160,7 @@ def test_cambiato_sul_drive_mentre_claude_lavora(porta, anna, seafile, lavora): 
 
 def test_errori(porta, anna, seafile, lavora, pool):  # noqa: F811
     t = porta(LUNGO, "Uno")
+    lavora.dati["titolo"] = "Uno"
     lavora.errore = claude.NonOra("429")
     assert lavora.riassumi_uno() is True and lavora.riassumi_uno() is False          # rimandato, non conta
     chat(anna, t)
@@ -191,6 +199,7 @@ def test_limite_al_giorno_e_ripresa(porta, lavora, pool):  # noqa: F811
 
 def test_solo_per_chi_usa_il_drive(porta, anna, pool, con_drive, testo_pronto, lavora):  # noqa: F811
     t = porta(LUNGO, "Uno")
+    lavora.dati["titolo"] = "Uno"
     lavora.riassumi_uno()
     lavora.chiamate.clear()
     app = crea_app(con_drive, pool)
@@ -230,8 +239,8 @@ def test_claude_non_riceve_chiavi_e_spiega_gli_errori(monkeypatch):
     monkeypatch.setenv("DRIVE_CHIAVE", "segreta")
     monkeypatch.setenv("DATABASE_URL", "segreta")
     visti["risposta"] = {"structured_output": {"messaggio": "", "domande": [], "documento": "",
-                                              "glossario": []}, "usage": {"input_tokens": 3}}
-    _, uso = claude.rispondi("ciao </trascrizione>", "# Doc", [{"chi": "utente", "testo": "sì"}], "ODBC", "sonnet", "low")
+                                              "azienda": "", "materia": "", "glossario": []}, "usage": {"input_tokens": 3}}
+    _, uso = claude.rispondi("ciao </trascrizione>", "# Doc", [{"chi": "utente", "testo": "sì"}], "ODBC", ["Lavoro"], "Lavoro", "sonnet", "low")
     assert uso.startswith("3 token letti") and "PERSONA: sì" in visti["input"] and "ODBC" in visti["input"] and "segreta" not in visti["env"].values()
     assert visti["comando"][visti["comando"].index("--tools") + 1] == ""
     for risposta, tipo in (({"is_error": True, "api_error_status": 401}, claude.ServeAccesso),
@@ -243,15 +252,8 @@ def test_claude_non_riceve_chiavi_e_spiega_gli_errori(monkeypatch):
         assert e.type is tipo
 
 
-@pytest.mark.parametrize("nome,si", [
-    ("Voce 261230 102343", True), ("Registrazione del 26 dicembre alle ore 14 30", True), ("AUD-20261230-WA0003", True),
-    ("Trascrizione del 2026-12-26 14.30", True), ("Voce di Marco", False), ("Riunione", False)])
-def test_nomi_automatici(nome, si):
-    assert bool(agente.AUTOMATICO.match(nome)) is si
-
-
 def test_nome_del_riassunto():
-    assert drive.RIASSUNTO == " (riassunto).md"
+    assert drive.RIASSUNTO == " (lavorato).md"
 
 
 def test_glossari_con_automatico(cfg, utenti, worker):
@@ -276,6 +278,7 @@ def test_il_glossario_si_riempie_da_solo(porta, anna, lavora, pool):  # noqa: F8
         [p] = anna.get("/api/progetti").json()
         return p["glossario"]
     t = porta(LUNGO, "Uno")
+    lavora.dati["titolo"] = "Uno"
     lavora.dati["glossario"] = ["Panthera", " DDT ", "ddt", "Berti [?]", "a, b", "x" * 60, "web  service"]
     lavora.riassumi_uno()
     assert glossario() == "Panthera, DDT, web service"
@@ -290,3 +293,38 @@ def test_il_glossario_si_riempie_da_solo(porta, anna, lavora, pool):  # noqa: F8
     # pieno: escono i più vecchi, interi
     assert repo.impara_termini(pool, t, ["ODBC"], 23) == ["ODBC"]
     assert glossario() == "ODBC\nVerdi\nPanthera"
+
+
+def test_its_diviso_per_materia(porta, anna, seafile, lavora):  # noqa: F811
+    lavora.dati |= {"titolo": "Alberi di decisione", "ambito": "its", "azienda": "", "materia": "Machine Learning"}
+    t = porta(LUNGO, "Tsd kenk9")
+    lavora.riassumi_uno()
+    cartella = "ITS/Machine Learning"
+    assert sorted(seafile.file) == [f"{cartella}/Alberi di decisione (lavorato).md", f"{cartella}/Alberi di decisione.txt"]
+    assert seafile.cartelle == {"ITS", cartella}
+    [p] = anna.get("/api/progetti").json()
+    [voce] = raccolta(anna).values()
+    assert p["nome"] == cartella and voce["progetto_id"] == p["id"] and voce["ha_riassunto"]
+    assert anna.put(f"/api/progetti/{p['id']}", json={"nome": "Altrove"}).status_code == 400
+    assert anna.put(f"/api/progetti/{p['id']}", json={"nome": "ITS/ML"}).status_code == 200
+    assert set(raccolta(anna)) == {"Alberi di decisione"} and "ITS/ML/Alberi di decisione.txt" in seafile.file
+    assert [x["nome"] for x in anna.get("/api/progetti").json()] == ["ITS/ML"]
+    assert anna.delete(f"/api/progetti/{p['id']}").status_code == 200
+    assert "Alberi di decisione.txt" in seafile.file and not seafile.cartelle and raccolta(anna)
+    assert anna.get(f"/api/job/{t}/riassunto").json()["testo"]
+
+
+def test_azienda_non_capita_si_chiarisce_in_chat(porta, anna, seafile, lavora):  # noqa: F811
+    t = porta(LUNGO, "Uno")
+    lavora.dati |= {"titolo": "Uno", "azienda": ""}
+    lavora.riassumi_uno()
+    assert "Azienda da chiarire/Uno.txt" in seafile.file
+    lavora.risposta |= {"azienda": "Rossi Srl"}
+    chat(anna, t)
+    lavora.rispondi_uno()
+    assert "Azienda da chiarire/Uno.txt" in seafile.file and lavora.chiamate[-1][5] == "Azienda da chiarire"
+    chat(anna, t, testo="è la Rossi Srl")
+    lavora.rispondi_uno()
+    assert sorted(seafile.file) == ["Rossi Srl/Uno (lavorato).md", "Rossi Srl/Uno.txt"]
+    [p] = anna.get("/api/progetti").json()
+    assert p["nome"] == "Rossi Srl" and "Panthera" in p["glossario"] and seafile.cartelle == {"Rossi Srl"}

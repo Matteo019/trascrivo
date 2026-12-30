@@ -3,7 +3,7 @@ I testi di un utente solo (DRIVE_UTENTE) stanno su un drive Seafile, e solo lì:
 progetto, il nome del file è il titolo. La raccolta di quell'utente è l'elenco dei file, e ogni modifica si fa sul file:
 non c'è una seconda copia da tenere uguale. Nel database resta una riga senza titolo né testo, per la durata e la data.
 
-Il riassunto di un testo è un altro file, accanto a lui: «Titolo (riassunto).md». Segue la trascrizione quando
+Il riassunto di un testo è un altro file, accanto a lui: «Titolo (lavorato).md». Segue la trascrizione quando
 da qui la si
 rinomina, sposta o elimina.
 
@@ -32,7 +32,7 @@ log = logging.getLogger(__name__)
 API = "/api/v2.1/via-repo-token"
 MEMORIA_MAX = 32 * 2**20         # testi già letti, tenuti in memoria finché il file non cambia
 RISPOSTA_MAX = 16 * 2**20
-RIASSUNTO = " (riassunto).md"
+RIASSUNTO = " (lavorato).md"
 
 
 class ErroreDrive(RuntimeError):
@@ -107,16 +107,16 @@ class Drive:
     def _elenco(self) -> tuple[dict[str, dict], set[str], dict[str, str]]:
         """
         I .txt della libreria, per percorso, le cartelle e i riassunti (percorso e ID). Si guarda anche dentro le
-        cartelle, ma non più giù.
+        cartelle, ma non più giù, tranne che per le materie («ITS/Reti»).
         """
         file, cartelle, riassunti = {}, set(), {}
         for v in _api(self.cfg, "GET", "dir", path="/", recursive="1")["dirent_list"]:
             sopra = v["parent_dir"].strip("/")
-            if "/" in sopra:
+            if "/" in sopra.removeprefix(formati.ITS):
                 continue
             if v["type"] == "dir":
-                if not sopra:
-                    cartelle.add(v["name"])
+                if sopra in ("", formati.ITS[:-1]):
+                    cartelle.add(f"{sopra}/{v['name']}".lstrip("/"))
             elif v["size"] > formati.TESTO_MAX:
                 continue
             elif v["name"].endswith(RIASSUNTO):
@@ -182,7 +182,7 @@ class Drive:
         file, cartelle, riassunti = self._elenco()
         progetti = {}
         for p in repo.progetti_in(c, utente):
-            progetti.setdefault(formati.nome_file(p["nome"], "Progetto"), p["id"])
+            progetti.setdefault(formati.nome_cartella(p["nome"]), p["id"])
         liberi, coppie, spariti = dict(file), [], []
         for r in repo.righe_drive(c, utente):
             if r["drive_percorso"] in liberi:
@@ -290,8 +290,9 @@ class Drive:
         repo.segna_riga_drive(c, utente, r, f"{cartella}/{nome}".lstrip("/"), r["drive_id"], progetto_id, None, None)
 
     def _sposta(self, c, utente: dict, righe: list[dict], cartella: str, cartelle: set[str], progetto_id: int | None):
-        if cartella and cartella not in cartelle and righe:
-            _api(self.cfg, "POST", "dir", {"operation": "mkdir"}, path=f"/{cartella}")
+        for manca in (cartella.rpartition("/")[0], cartella) if righe else ():
+            if manca and manca not in cartelle:
+                _api(self.cfg, "POST", "dir", {"operation": "mkdir"}, path=f"/{manca}")
         for r in righe:
             if r["cartella"] != cartella:
                 fatto = _api(self.cfg, "POST", "file", {"operation": "move", "dst_dir": f"/{cartella}"},
@@ -308,7 +309,7 @@ class Drive:
             nomi = {p["id"]: p["nome"] for p in repo.progetti_in(c, utente)}
             if progetto_id is not None and progetto_id not in nomi:
                 return []
-            cartella = formati.nome_file(nomi[progetto_id], "Progetto") if progetto_id is not None else ""
+            cartella = formati.nome_cartella(nomi[progetto_id]) if progetto_id is not None else ""
             self._sposta(c, utente, righe, cartella, cartelle, progetto_id)
         return [{"id": r["id"]} for r in righe]
 
@@ -359,24 +360,26 @@ class Drive:
     # --- progetti: sono le cartelle -------------------------------------------
 
     def rinomina_cartella(self, utente: dict, prima: str, dopo: str):
-        prima, dopo = (formati.nome_file(n, "Progetto") for n in (prima, dopo))
+        prima, dopo = (formati.nome_cartella(n) for n in (prima, dopo))
         if prima == dopo:
             return
         with self._da_solo() as c:
             if prima in self._elenco()[1]:
-                _api(self.cfg, "POST", "dir", {"operation": "rename", "newname": dopo}, path=f"/{prima}")
+                _api(self.cfg, "POST", "dir", {"operation": "rename", "newname": dopo.rpartition("/")[2]},
+                     path=f"/{prima}")
                 repo.cartella_rinominata(c, utente, prima, dopo)
 
     def svuota_cartella(self, utente: dict, nome: str):
         """Il progetto si elimina, i testi no: escono dalla cartella, che se resta vuota sparisce."""
-        nome = formati.nome_file(nome, "Progetto")
+        nome = formati.nome_cartella(nome)
         with self._da_solo() as c:
             righe, cartelle = self._allinea(c, utente)
             if nome not in cartelle:
                 return
             self._sposta(c, utente, [r for r in righe if r["cartella"] == nome], "", cartelle, None)
-            if not _api(self.cfg, "GET", "dir", path=f"/{nome}")["dirent_list"]:
+            while nome and not _api(self.cfg, "GET", "dir", path=f"/{nome}")["dirent_list"]:
                 self._togli(nome)
+                nome = nome.rpartition("/")[0]
 
     # --- lato worker ----------------------------------------------------------
 
@@ -390,7 +393,7 @@ class Drive:
         utente = {"id": job["proprietario_id"]}
         try:
             with self._da_solo() as c:
-                cartella = formati.nome_file(job["progetto"], "Progetto") if job["progetto"] else ""
+                cartella = formati.nome_cartella(job["progetto"]) if job["progetto"] else ""
                 nome = formati.nome_file(job["titolo"], _data(job["creato_il"]))
                 percorso, file_id = self._scrivi(cartella, f"{nome}.txt", job["testo"], False)
                 if (self._leggi(percorso, file_id) != _pulito(job["testo"].encode())

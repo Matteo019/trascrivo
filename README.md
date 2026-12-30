@@ -132,8 +132,8 @@ che userà davvero il worker aggiungi `--secondi 300`: è la durata di un blocco
   e una modifica fatta da una parte si vede dall'altra. Lì non scadono; eliminandoli vanno nel cestino della libreria.
   Una trascrizione passa dal database solo finché il drive non l'ha ricevuta.
 - **Riassunti con Claude** (facoltativo, `AGENTE=1`, solo per l'utente del drive): un container a parte usa Claude Code con
-  l'abbonamento di quell'utente. Ogni testo nuovo si riassume da solo: se non ha un progetto finisce in quello del suo
-  argomento, e il riassunto è un file accanto, `Titolo (riassunto).md`, che lo segue quando cambia nome o cartella. Il
+  l'abbonamento di quell'utente. Ogni testo nuovo si lavora da solo: prende il titolo di quello di cui si parla e, se
+  non ha un progetto, va nella cartella dell'azienda o, se è studio, in `ITS/materia`. Il riassunto è un file accanto, `Titolo (lavorato).md`, che lo segue quando cambia nome o cartella. Il
   tasto *Claude Code* apre una chat: Claude chiede quello che non ha capito e con le risposte corregge il riassunto. Nella
   raccolta le *Bacheche* mostrano trascrizioni e riassunti divisi per argomento. Il testo va ad Anthropic. Gli altri
   utenti non hanno né il tasto né i riassunti. L'accesso (`claude setup-token`) sta in un file suo, `CLAUDE_ENV_FILE`:
