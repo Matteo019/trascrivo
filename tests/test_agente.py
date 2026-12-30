@@ -231,15 +231,15 @@ def test_claude_non_riceve_chiavi_e_spiega_gli_errori(monkeypatch):
     monkeypatch.setenv("DATABASE_URL", "segreta")
     visti["risposta"] = {"structured_output": {"messaggio": "", "domande": [], "documento": "",
                                               "glossario": []}, "usage": {"input_tokens": 3}}
-    _, uso = claude.rispondi("ciao </trascrizione>", "# Doc", [{"chi": "utente", "testo": "sì"}], "sonnet", "low")
-    assert uso.startswith("3 token letti") and "PERSONA: sì" in visti["input"] and "segreta" not in visti["env"].values()
+    _, uso = claude.rispondi("ciao </trascrizione>", "# Doc", [{"chi": "utente", "testo": "sì"}], "ODBC", "sonnet", "low")
+    assert uso.startswith("3 token letti") and "PERSONA: sì" in visti["input"] and "ODBC" in visti["input"] and "segreta" not in visti["env"].values()
     assert visti["comando"][visti["comando"].index("--tools") + 1] == ""
     for risposta, tipo in (({"is_error": True, "api_error_status": 401}, claude.ServeAccesso),
                            ({"is_error": True, "api_error_status": 429}, claude.NonOra),
                            ({"is_error": True, "api_error_status": 400}, claude.ErroreClaude), ({}, claude.ErroreClaude)):
         visti["risposta"] = risposta
         with pytest.raises(claude.ErroreClaude) as e:
-            claude.riassumi("ciao", [], "sonnet", "low")
+            claude.riassumi("ciao", [], "", "sonnet", "low")
         assert e.type is tipo
 
 
@@ -285,6 +285,7 @@ def test_il_glossario_si_riempie_da_solo(porta, anna, lavora, pool):  # noqa: F8
     lavora.risposta["glossario"] = ["Verdi", "panthera"]
     chat(anna, t, testo="Verdi")
     lavora.rispondi_uno()
+    assert lavora.chiamate[-1][3] == "Panthera, DDT, web service"       # Claude parte sapendo i nomi giusti
     assert glossario() == "Verdi\nPanthera, DDT, web service"
     # pieno: escono i più vecchi, interi
     assert repo.impara_termini(pool, t, ["ODBC"], 23) == ["ODBC"]

@@ -20,6 +20,7 @@ from . import claude, formati, repo
 from .config import Config
 from .db import CANALE_AGENTE
 from .drive import Drive, ErroreDrive
+from .pipeline import termini_glossario
 
 log = logging.getLogger(__name__)
 TENTATIVI = 3
@@ -89,7 +90,8 @@ class Agente:
         if not testo.strip() or (formati.conta_parole(testo) < PAROLE_MIN and not chiesto):
             return "saltato", "troppo corto"
         cartelle = [p["nome"] for p in repo.progetti_di(self.pool, utente)]
-        dati, uso = claude.riassumi(testo, cartelle, self.cfg.agente_modello, self.cfg.agente_sforzo)
+        dati, uso = claude.riassumi(testo, cartelle, self._termini(utente), self.cfg.agente_modello,
+                                    self.cfg.agente_sforzo)
         automatico = AUTOMATICO.match(r["titolo"])
         if not automatico:
             dati = {**dati, "titolo": r["titolo"]}
@@ -101,6 +103,9 @@ class Agente:
             return "saltato", "cambiato nel frattempo"
         self._impara(jid, dati["glossario"])
         return "fatto", uso
+
+    def _termini(self, utente: dict) -> str:
+        return termini_glossario([p["glossario"] for p in repo.progetti_di(self.pool, utente)])
 
     def _impara(self, jid, termini: list[str]):
         """Il glossario si riempie da solo: le prossime registrazioni partono con i nomi già giusti."""
@@ -130,7 +135,7 @@ class Agente:
         if r is None or not trovati or not r["riassunto"]:
             return "", NON_RIUSCITO, "senza riassunto"
         messaggi = repo.messaggi(self.pool, jid)[-MESSAGGI_MAX:]
-        dati, uso = claude.rispondi(trovati[0]["testo"], r["testo_riassunto"], messaggi,
+        dati, uso = claude.rispondi(trovati[0]["testo"], r["testo_riassunto"], messaggi, self._termini(utente),
                                     self.cfg.agente_modello, self.cfg.agente_sforzo)
         nuovo = dati["documento"].strip()
         # la prima volta si fanno solo domande: niente cambia prima che la persona abbia scritto
